@@ -105,7 +105,7 @@
                 <div class="avail-row">
                   <span class="status-dot" :class="stockStatus(p).dot"></span>
                   <span class="avail-txt">
-                    {{ Number(p.stock) === 0 ? 'Agotado' : Number(p.stock) < 2 ? 'Poco stock' : 'Disponible' }}
+                    {{ Number(p.stock) <= 0 ? 'Agotado' : Number(p.stock) < 2 ? 'Poco stock' : 'Disponible' }}
                   </span>
                 </div>
               </div>
@@ -253,10 +253,14 @@ import Swal from 'sweetalert2';
 /* =========================================================
    CONFIGURACIÓN
    El número de WhatsApp de la bodega se toma del perfil de la tienda
-   (/catalog/{id}/profile). Si tu API aún no lo devuelve, escribe aquí
-   el número como respaldo, con código de país. Ej: '51987654321'
+   (/catalog/{id}/profile), campo `number_whatsapp` de la tabla users.
+   Si tu API aún no lo devuelve, escribe aquí el número como respaldo,
+   con código de país. Ej: '51987654321'
 ========================================================= */
 const STORE_WHATSAPP_FALLBACK = '';
+
+// Cada cuántos milisegundos se actualiza el catálogo (10000 = 10 segundos)
+const REFRESH_MS = 10000;
 
 const route = useRoute();
 const products = ref([]);
@@ -293,7 +297,7 @@ const round3 = (n) => Math.round(n * 1000) / 1000;
 // stock
 const stockStatus = (p) => {
   if (!p) return { cls: '', dot: '', label: '' };
-  if (Number(p.stock) === 0) return { cls: 'out', dot: 'r', label: 'Agotado' };
+  if (Number(p.stock) <= 0) return { cls: 'out', dot: 'r', label: 'Agotado' };
   if (Number(p.stock) < 2) return { cls: 'low', dot: 'y', label: 'Poco stock' };
   return { cls: 'in', dot: 'g', label: 'Disponible' };
 };
@@ -324,14 +328,21 @@ const getImageUrl = (fileName) => {
 
 /* =========================
    CARGAR DATOS
+   Devuelve true si se pudo leer el catálogo, false si falló
+   (así una caída de red momentánea no borra lo que el cliente ya ve)
 ========================= */
 const loadCatalogProducts = async (storeId) => {
-  if (!storeId) return;
+  if (!storeId) return false;
   try {
-    const response = await api.get(`/catalog/${storeId}/products`);
+    // _t evita que el navegador o un proxy devuelvan una respuesta vieja
+    const response = await api.get(`/catalog/${storeId}/products`, {
+      params: { _t: Date.now() }
+    });
     products.value = response.data.products ?? [];
+    return true;
   } catch (error) {
     console.error('Error cargando productos:', error);
+    return false;
   }
 };
 
@@ -343,9 +354,10 @@ const loadStoreProfile = async (storeId) => {
     const d = response.data || {};
     if (d.name) storeName.value = d.name;
 
-    // acepta distintos nombres de campo para el teléfono
+    // WhatsApp de la bodega: primero number_whatsapp (tabla users),
+    // el resto de nombres quedan como respaldo
     storePhone.value = String(
-      d.whatsapp ?? d.phone ?? d.telefono ?? d.celular ?? d.cellphone ?? d.mobile ?? ''
+      d.number_whatsapp ?? d.whatsapp ?? d.phone ?? d.telefono ?? d.celular ?? d.cellphone ?? d.mobile ?? ''
     );
   } catch (error) {
     console.error('Error cargando perfil:', error);
@@ -469,10 +481,98 @@ const openCart = () => { showCart.value = true; };
 watch(showCart, (open) => {
   document.body.style.overflow = open ? 'hidden' : '';
 });
-onBeforeUnmount(() => { document.body.style.overflow = ''; });
 
 /* =========================
-   ENVIAR PEDIDO POR WHATSAPP
+   ACTUALIZACIÓN AUTOMÁTICA DEL CATÁLOGO
+   - Se refresca cada REFRESH_MS en segundo plano
+   - Se pausa si la pestaña está oculta y se refresca al volver
+   - Si el stock cambia mientras el cliente arma su pedido, el carrito
+     se ajusta (se quita lo agotado / se limita a lo disponible)
+========================= */
+let refreshTimer = null;
+let isRefreshing = false;
+
+const reconcileCart = () => {
+  const ids = Object.keys(cart.value);
+  if (!ids.length) return;
+
+  const next = {};
+  let removed = false;
+  let adjusted = false;
+
+  ids.forEach((id) => {
+    const p = products.value.find(x => String(x.id) === String(id));
+    const qty = Number(cart.value[id]);
+
+    // el producto se agotó o ya no existe: sale del pedido
+    if (!p || Number(p.stock) <= 0) {
+      removed = true;
+      return;
+    }
+
+    // el stock bajó por debajo de lo que el cliente había pedido
+    if (qty > Number(p.stock)) {
+      next[id] = round3(Number(p.stock));
+      adjusted = true;
+    } else {
+      next[id] = qty;
+    }
+  });
+
+  if (!removed && !adjusted) return;
+
+  cart.value = next;
+
+  Swal.fire({
+    toast: true, position: 'top-end', icon: 'info',
+    title: removed
+      ? 'Algunos productos se agotaron y se quitaron de tu pedido'
+      : 'Ajustamos tu pedido al stock disponible',
+    showConfirmButton: false, timer: 2600
+  });
+};
+
+const refreshProducts = async () => {
+  if (isRefreshing) return; // evita llamadas encimadas si la red va lenta
+  isRefreshing = true;
+  try {
+    const ok = await loadCatalogProducts(route.params.storeId);
+    if (ok) reconcileCart();
+  } finally {
+    isRefreshing = false;
+  }
+};
+
+const startAutoRefresh = () => {
+  stopAutoRefresh();
+  refreshTimer = setInterval(() => {
+    if (document.hidden) return; // pestaña en segundo plano: no gastar datos
+    refreshProducts();
+  }, REFRESH_MS);
+};
+
+const stopAutoRefresh = () => {
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
+};
+
+// al volver a la pestaña o recuperar internet, se actualiza al instante
+const onVisibilityChange = () => {
+  if (!document.hidden) refreshProducts();
+};
+const onBackOnline = () => refreshProducts();
+
+onBeforeUnmount(() => {
+  document.body.style.overflow = '';
+  stopAutoRefresh();
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  window.removeEventListener('online', onBackOnline);
+});
+
+/* =========================
+   ENVIAR PEDIDO POR WHATSAPP (formato boleta)
 ========================= */
 const normalizePhone = (raw) => {
   let digits = String(raw || '').replace(/\D/g, '');
@@ -482,24 +582,41 @@ const normalizePhone = (raw) => {
 };
 
 const buildOrderMessage = () => {
-  const now = new Date().toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+  const d = new Date();
+  const now = d.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+
+  // código corto del pedido: fecha + hora + minutos + segundos (ej: P-301125-093912)
+  const pad = (n) => String(n).padStart(2, '0');
+  const orderCode =
+    `P-${pad(d.getDate())}${pad(d.getMonth() + 1)}${String(d.getFullYear()).slice(-2)}` +
+    `-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+  const sep = '━━━━━━━━━━━━━━━━━━━━';
 
   const lines = cartLines.value.map((l, i) => {
     const unit = isWeight(l.p) ? `${fmt(l.p.sale_price)}/kg` : fmt(l.p.sale_price);
-    return `${i + 1}. ${l.p.name}\n    ${fmtQty(l.p, l.qty)} × ${unit} = ${fmt(l.total)}`;
+    return `${i + 1}. ${l.p.name}\n    ${fmtQty(l.p, l.qty)} × ${unit} = *${fmt(l.total)}*`;
   });
 
   const parts = [
-    `🛒 *PEDIDO DE COMPRA*`,
-    `🏪 ${storeName.value}`,
-    `📅 ${now}`,
-    customerName.value.trim() ? `👤 Cliente: ${customerName.value.trim()}` : null,
+    sep,
+    `🧾 *BOLETA DE PEDIDO*`,
+    sep,
+    `🏪 *Bodega:* ${storeName.value}`,
+    `🔖 *N° Pedido:* ${orderCode}`,
+    `📅 *Fecha:* ${now}`,
+    customerName.value.trim() ? `👤 *Cliente:* ${customerName.value.trim()}` : null,
+    sep,
+    `*DETALLE DEL PEDIDO*`,
     '',
     ...lines,
     '',
-    `💰 *TOTAL: ${fmt(cartTotal.value)}*`,
-    orderNote.value.trim() ? `\n📝 Nota: ${orderNote.value.trim()}` : null,
-    '',
+    sep,
+    `📦 *Productos:* ${cartLines.value.length}`,
+    `💰 *TOTAL A PAGAR: ${fmt(cartTotal.value)}*`,
+    sep,
+    orderNote.value.trim() ? `📝 *Nota:* ${orderNote.value.trim()}` : null,
+    orderNote.value.trim() ? sep : null,
     `_Pedido enviado desde el catálogo virtual_`
   ];
 
@@ -572,6 +689,11 @@ onMounted(async () => {
   const storeId = route.params.storeId;
   await Promise.all([loadStoreProfile(storeId), loadCatalogProducts(storeId)]);
   restoreCart();
+
+  // arranca la actualización automática
+  startAutoRefresh();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('online', onBackOnline);
 });
 </script>
 
