@@ -37,6 +37,33 @@
       </div>
     </div>
 
+    <!-- WhatsApp del negocio -->
+    <div class="grid whatsapp-grid">
+      <div class="card">
+        <div class="card-header" :style="{ borderColor: whatsappColor }">
+          <span class="dot" :style="{ background: whatsappColor }"></span>
+          <h3 style="color: black;">WhatsApp del negocio</h3>
+        </div>
+
+        <label>Número de WhatsApp</label>
+        <input
+          v-model="whatsapp.number"
+          inputmode="numeric"
+          placeholder="Ej: 51987654321 (con código de país)"
+        />
+
+        <button
+          :disabled="whatsapp.loading"
+          @click="saveWhatsapp"
+          :style="{ background: whatsappColor }"
+        >
+          Guardar WhatsApp
+        </button>
+
+        <p v-if="whatsapp.message" class="message">{{ whatsapp.message }}</p>
+      </div>
+    </div>
+
     <p v-if="message" class="message">{{ message }}</p>
   </div>
 </template>
@@ -50,6 +77,8 @@ const methods = [
   { key: 'plin', label: 'Plin', color: '#0d47a1' }
 ]
 
+const whatsappColor = '#25D366'
+
 const loading = ref(false)
 const message = ref('')
 
@@ -58,8 +87,15 @@ const form = ref({
   plin: { display_name: '', phone_number: '', qr_url: '', file: null }
 })
 
+const whatsapp = ref({
+  number: '',
+  loading: false,
+  message: ''
+})
+
 onMounted(() => {
   loadQRs()
+  loadWhatsapp()
 })
 
 const loadQRs = async () => {
@@ -79,6 +115,15 @@ const loadQRs = async () => {
     })
   } catch (error) {
     console.error('Error al cargar los QRs:', error)
+  }
+}
+
+const loadWhatsapp = async () => {
+  try {
+    const response = await api.get('/business-settings')
+    whatsapp.value.number = response.data?.whatsapp_number || ''
+  } catch (error) {
+    console.error('Error al cargar el WhatsApp del negocio:', error)
   }
 }
 
@@ -136,6 +181,33 @@ const saveQR = async (method) => {
     loading.value = false
   }
 }
+
+const saveWhatsapp = async () => {
+  // Solo dígitos (se ignoran espacios, +, guiones)
+  const digits = (whatsapp.value.number || '').replace(/\D/g, '')
+
+  if (digits.length < 8 || digits.length > 15) {
+    whatsapp.value.message = '❌ Ingresa un número válido con código de país'
+    return
+  }
+
+  try {
+    whatsapp.value.loading = true
+    whatsapp.value.message = ''
+
+    await api.post('/business-settings', {
+      whatsapp_number: digits
+    })
+
+    whatsapp.value.number = digits
+    whatsapp.value.message = '✔ WhatsApp del negocio guardado'
+  } catch (e) {
+    whatsapp.value.message = '❌ Error al guardar el WhatsApp'
+    console.error(e)
+  } finally {
+    whatsapp.value.loading = false
+  }
+}
 </script>
 
 <style scoped>
@@ -160,6 +232,10 @@ h2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 20px;
+}
+
+.whatsapp-grid {
+  margin-top: 20px;
 }
 
 .card {
