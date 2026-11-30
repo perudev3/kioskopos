@@ -352,6 +352,7 @@ const loadStoreProfile = async (storeId) => {
   try {
     const response = await api.get(`/catalog/${storeId}/profile`);
     const d = response.data || {};
+    console.log(d);
     if (d.name) storeName.value = d.name;
 
     // WhatsApp de la bodega: primero number_whatsapp (tabla users),
