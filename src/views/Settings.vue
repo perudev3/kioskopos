@@ -195,8 +195,8 @@ const saveWhatsapp = async () => {
     whatsapp.value.loading = true
     whatsapp.value.message = ''
 
-    await api.post('/business-settings', {
-      whatsapp_number: digits
+    await api.post('/user/whatsapp', {
+      number_whatsapp: digits
     })
 
     whatsapp.value.number = digits
