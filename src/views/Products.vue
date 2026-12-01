@@ -27,6 +27,30 @@ onBeforeUnmount(() => {
 /* =========================
    UTILIDADES
 ========================= */
+const resolveImageUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+
+  // Mantener intactas URLs locales temporales o base64
+  if (
+    rawUrl.startsWith('blob:') ||
+    rawUrl.startsWith('data:') ||
+    rawUrl.startsWith('http://localhost') ||
+    rawUrl.startsWith('https://localhost')
+  ) {
+    return rawUrl;
+  }
+
+  // Extraer desde "storage/..." (ej. /storage/products/xxx.jpg o https://.../storage/products/xxx.jpg)
+  const match = rawUrl.match(/(?:^|\/)(storage\/.+)$/);
+  const storagePath = match ? match[1] : rawUrl.replace(/^\/+/, '');
+
+  const base = (api?.defaults?.baseURL || '')
+    .replace(/\/api\/?$/, '')
+    .replace(/\/+$/, '');
+
+  return base ? `${base}/${storagePath}` : `/${storagePath}`;
+};
+
 const toast = (icon, title) =>
   Swal.fire({
     toast: true,
@@ -309,8 +333,10 @@ const barcodeChanged = computed(
 
 const imagePreview = computed(() => {
   if (objectUrl.value) return objectUrl.value;
-  if (remoteImageUrl.value) return remoteImageUrl.value;
-  if (editingProduct.value && editingProduct.value.image_url) return editingProduct.value.image_url;
+  if (remoteImageUrl.value) return resolveImageUrl(remoteImageUrl.value);
+  if (editingProduct.value && editingProduct.value.image_url) {
+    return resolveImageUrl(editingProduct.value.image_url);
+  }
   return null;
 });
 
@@ -999,7 +1025,7 @@ const deleteProduct = async (product) => {
       <div v-else-if="viewMode === 'grid'" class="products-grid">
         <div v-for="p in filteredProducts" :key="p.id" class="product-card">
           <div class="product-image">
-            <img v-if="p.image_url" :src="p.image_url" :alt="p.name" />
+            <img v-if="resolveImageUrl(p.image_url)" :src="resolveImageUrl(p.image_url)" :alt="p.name" />
             <div v-else class="image-placeholder">
               <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -1056,7 +1082,7 @@ const deleteProduct = async (product) => {
       <div v-else class="products-list">
         <div v-for="p in filteredProducts" :key="p.id" class="product-row">
           <div class="row-image">
-            <img v-if="p.image_url" :src="p.image_url" :alt="p.name" />
+            <img v-if="resolveImageUrl(p.image_url)" :src="resolveImageUrl(p.image_url)" :alt="p.name" />
             <div v-else class="image-placeholder-small">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
