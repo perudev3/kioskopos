@@ -48,6 +48,7 @@
         <label>Número de WhatsApp</label>
         <input
           v-model="whatsapp.number"
+          class="whatsapp-input"
           inputmode="numeric"
           placeholder="Ej: 51987654321 (con código de país)"
         />
@@ -121,8 +122,12 @@ const loadQRs = async () => {
 const loadWhatsapp = async () => {
   try {
     const response = await api.get('/business-settings')
-    whatsapp.value.number = response.data.users[0]? response.data.users[0].number_whatsapp || ''
-    console.log(response.data.users[0].number_whatsapp);
+    const user = response.data?.users?.[0]
+
+    // Si ya tiene número registrado se muestra; si no, queda vacío para registrarlo
+    whatsapp.value.number = user?.number_whatsapp
+      ? String(user.number_whatsapp)
+      : ''
   } catch (error) {
     console.error('Error al cargar el WhatsApp del negocio:', error)
   }
@@ -272,6 +277,11 @@ input {
   padding: 10px;
   border-radius: 8px;
   border: 1px solid #ddd;
+}
+
+.whatsapp-input {
+  color: black;
+  background: #fff;
 }
 
 .preview {
