@@ -45,6 +45,35 @@ const normalizeCode = (code) => {
 const toast = (icon, title, timer = 1200) =>
   Swal.fire({ toast: true, position: 'top-end', icon, title, showConfirmButton: false, timer })
 
+/* =========================
+   URL DE IMÁGENES
+   La BD puede guardar URLs con un dominio viejo/incorrecto, por ejemplo:
+   https://kiopos.tortuga-veloz.com/storage/products/xxx.jpg
+   Se descarta todo lo que está antes de "/storage" y se reconstruye
+   con la carpeta public del API en el hosting:
+   https://contectservicios-com.us.stackstaging.com/kiopos-api/public/storage/products/xxx.jpg
+========================= */
+const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public'
+
+const getImageUrl = (value) => {
+  if (!value) return ''
+  const str = String(value).trim()
+
+  // Mantener intactas URLs locales temporales o base64
+  if (str.startsWith('blob:') || str.startsWith('data:')) return str
+
+  // 1) Si trae "/storage/", se corta todo lo anterior
+  const idx = str.indexOf('/storage/')
+  if (idx !== -1) return `${STORAGE_BASE}${str.slice(idx)}`
+
+  // 2) Si empieza con "storage/" (sin slash inicial)
+  const clean = str.replace(/^\/+/, '')
+  if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`
+
+  // 3) Si solo guarda la ruta relativa (ej: "products/xxx.jpg")
+  return `${STORAGE_BASE}/storage/${clean}`
+}
+
 // Índice por código de barras: búsqueda instantánea al escanear
 const barcodeMap = computed(() => {
   const map = new Map()
@@ -899,7 +928,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
             @click="addToCart(p)"
           >
             <div class="product-image">
-              <img v-if="p.image_url" :src="p.image_url" :alt="p.name" loading="lazy" />
+              <img v-if="p.image_url" :src="getImageUrl(p.image_url)" :alt="p.name" loading="lazy" />
               <div v-else class="image-placeholder">
                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -937,7 +966,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
             @click="addToCart(p)"
           >
             <div class="row-image">
-              <img v-if="p.image_url" :src="p.image_url" :alt="p.name" loading="lazy" />
+              <img v-if="p.image_url" :src="getImageUrl(p.image_url)" :alt="p.name" loading="lazy" />
               <div v-else class="image-placeholder-small">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
