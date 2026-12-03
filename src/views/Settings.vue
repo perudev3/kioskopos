@@ -121,7 +121,7 @@ const loadQRs = async () => {
 const loadWhatsapp = async () => {
   try {
     const response = await api.get('/business-settings')
-    whatsapp.value.number = response.data.users?.whatsapp_number || ''
+    whatsapp.value.number = response.data?.whatsapp_number || ''
     console.log(whatsapp.value.number);
   } catch (error) {
     console.error('Error al cargar el WhatsApp del negocio:', error)
