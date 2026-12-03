@@ -74,6 +74,9 @@ const getImageUrl = (value) => {
   return `${STORAGE_BASE}/storage/${clean}`
 }
 
+// Para el carrito: devuelve la URL corregida o null si el producto no tiene imagen
+const cartImageUrl = (value) => (value ? getImageUrl(value) : null)
+
 // Índice por código de barras: búsqueda instantánea al escanear
 const barcodeMap = computed(() => {
   const map = new Map()
@@ -208,7 +211,7 @@ const confirmWeightSelection = () => {
       id: product.id,
       name: product.name,
       displayName: `${product.name} (${weightLabel})`,
-      image_url: product.image_url,
+      image_url: cartImageUrl(product.image_url),
       barcode: product.barcode,
       category: product.category,
       unit_type: product.unit_type,
@@ -698,6 +701,7 @@ const addToCart = (product) => {
   } else {
     cart.value.push({
       ...product,
+      image_url: cartImageUrl(product.image_url),
       quantity: 1,
       price: product.sale_price,
       weight: null
