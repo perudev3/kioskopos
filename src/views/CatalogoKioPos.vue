@@ -325,17 +325,11 @@ const fmtQty = (p, q) => {
    La BD guarda URLs con un dominio viejo/incorrecto, por ejemplo:
    https://kiopos.tortuga-veloz.com/storage/products/xxx.jpg
    Se descarta todo lo que está antes de "/storage" y se reconstruye
-   con el origen de TU API (el baseURL de axios), así siempre apunta
-   al servidor correcto.
+   con la carpeta public del API en el hosting, así siempre apunta
+   al servidor correcto:
+   https://contectservicios-com.us.stackstaging.com/kiopos-api/public/storage/products/xxx.jpg
 ========================= */
-const API_ORIGIN = (() => {
-  try {
-    const base = api.defaults?.baseURL || import.meta.env.VITE_API_URL || '';
-    return new URL(base, window.location.origin).origin;
-  } catch (e) {
-    return window.location.origin;
-  }
-})();
+const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public';
 
 const getImageUrl = (value) => {
   if (!value) return '';
@@ -343,14 +337,14 @@ const getImageUrl = (value) => {
 
   // 1) Si trae "/storage/", se corta todo lo anterior
   const idx = str.indexOf('/storage/');
-  if (idx !== -1) return `${API_ORIGIN}${str.slice(idx)}`;
+  if (idx !== -1) return `${STORAGE_BASE}${str.slice(idx)}`;
 
   // 2) Si empieza con "storage/" (sin slash inicial)
   const clean = str.replace(/^\/+/, '');
-  if (clean.startsWith('storage/')) return `${API_ORIGIN}/${clean}`;
+  if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`;
 
   // 3) Si solo guarda la ruta relativa (ej: "products/xxx.jpg")
-  return `${API_ORIGIN}/storage/${clean}`;
+  return `${STORAGE_BASE}/storage/${clean}`;
 };
 
 /* =========================
