@@ -7,6 +7,15 @@ import Swal from 'sweetalert2';
 import SalesTable from '../components/SalesTable.vue';
 import SaleDetailModal from '../components/SaleDetailModal.vue';
 
+/* =========================
+   FECHA DE HOY (hora local, formato YYYY-MM-DD)
+========================= */
+const getTodayLocal = () => {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
 const sales = ref([]);
 const selectedSale = ref(null);
 const receiptRef = ref(null);
@@ -16,8 +25,9 @@ const totalAmount = ref(0);
 const totalNetProfit = ref(0);
 const totalProfitSale = ref(0);
 
-const fromDate = ref('');
-const toDate = ref('');
+// Por defecto se muestran las ventas del día actual
+const fromDate = ref(getTodayLocal());
+const toDate = ref(getTodayLocal());
 const user = ref(null);
 const loading = ref(false);
 const showProfitModal = ref(false);
@@ -314,11 +324,11 @@ const calculateTotalAmount = (salesList) => {
 };
 
 /* =========================
-   RESETEAR FILTROS
+   RESETEAR FILTROS (vuelve al día actual)
 ========================= */
 const resetFilters = () => {
-  fromDate.value = '';
-  toDate.value = '';
+  fromDate.value = getTodayLocal();
+  toDate.value = getTodayLocal();
   loadSales();
 };
 
