@@ -27,6 +27,9 @@ onBeforeUnmount(() => {
 /* =========================
    UTILIDADES
 ========================= */
+// Base donde se sirven las imágenes (carpeta public del API)
+const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public';
+
 const resolveImageUrl = (rawUrl) => {
   if (!rawUrl || typeof rawUrl !== 'string') return null;
 
@@ -44,11 +47,7 @@ const resolveImageUrl = (rawUrl) => {
   const match = rawUrl.match(/(?:^|\/)(storage\/.+)$/);
   const storagePath = match ? match[1] : rawUrl.replace(/^\/+/, '');
 
-  const base = (api?.defaults?.baseURL || '')
-    .replace(/\/api\/?$/, '')
-    .replace(/\/+$/, '');
-
-  return base ? `${base}/${storagePath}` : `/${storagePath}`;
+  return `${STORAGE_BASE}/${storagePath}`;
 };
 
 const toast = (icon, title) =>
