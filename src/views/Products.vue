@@ -223,12 +223,12 @@ const printAllBarcodes = async () => {
   function generateBarcodePages() {
     let htmlContent = '';
     const itemsPerPage = 4;
-    
+
     for (let i = 0; i < products.value.length; i += itemsPerPage) {
       const pageProducts = products.value.slice(i, i + itemsPerPage);
-      
+
       htmlContent += '<div class="grid">';
-      
+
       pageProducts.forEach(p => {
         htmlContent += `
           <div class="barcode-card">
@@ -260,9 +260,9 @@ const printAllBarcodes = async () => {
           </div>
         `;
       });
-      
+
       htmlContent += '</div>';
-      
+
       if (i + itemsPerPage < products.value.length) {
         htmlContent += '<div class="page-break"></div>';
       }
@@ -315,6 +315,7 @@ const barcodeInput = ref(null);
 const priceInput = ref(null);
 
 const products = ref([]);
+const loadingProducts = ref(false);
 const showModal = ref(false);
 const filterName = ref('');
 const viewMode = ref('grid');
@@ -378,7 +379,7 @@ const openNewProductModal = async () => {
 const saveProduct = async () => {
   const isEditing = !!editingProduct.value;
   const formData = new FormData();
-  
+
   formData.append('name', name.value);
   formData.append('price', price.value);
   formData.append('sale_price', sale_price.value);
@@ -852,22 +853,25 @@ const totalProducts = computed(() => products.value.length);
 ========================= */
 const generateBarcodes = async () => {
   await nextTick();
-  
-  filteredProducts.value.forEach((p) => {
-    if (!p.barcode) return;
+  requestAnimationFrame(() => {
+    filteredProducts.value.forEach((p) => {
+      if (!p.barcode) return;
 
-    const el = document.getElementById(`barcode-${p.id}`);
-    if (el) {
-      try {
-        renderBarcode(el, p.barcode, {
-          width: 2,
-          height: 50,
-          displayValue: true,
-        });
-      } catch (error) {
-        console.error('Error generando barcode:', error);
+      const el = document.getElementById(`barcode-${p.id}`);
+      if (el) {
+        try {
+          renderBarcode(el, p.barcode, {
+            width: viewMode.value === 'list' ? 1.6 : 2,
+            height: viewMode.value === 'list' ? 38 : 48,
+            displayValue: true,
+            fontSize: 12,
+            margin: 2,
+          });
+        } catch (error) {
+          console.error('Error generando barcode:', error);
+        }
       }
-    }
+    });
   });
 };
 
@@ -883,12 +887,15 @@ watch(viewMode, () => {
    CARGAR PRODUCTOS DESDE API
 ========================= */
 const loadProducts = async () => {
+  loadingProducts.value = true;
   try {
     const response = await api.get('/products');
     products.value = response.data.products || [];
     await generateBarcodes();
   } catch (error) {
     console.error('Error cargando productos:', error);
+  } finally {
+    loadingProducts.value = false;
   }
 };
 
@@ -948,19 +955,21 @@ const deleteProduct = async (product) => {
             <span>Nuevo</span>
           </button>
           <button @click="printAllBarcodes" class="btn-secondary" title="Imprimir todos los códigos de barras">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="6 9 6 2 18 2 18 9"></polyline>
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
               <rect x="6" y="14" width="12" height="8"></rect>
             </svg>
+            <span>Imprimir</span>
           </button>
           <button @click="downloadAllBarcodesWord" class="btn-secondary" title="Descargar Word">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               <polyline points="14 2 14 8 20 8"></polyline>
               <line x1="16" y1="13" x2="8" y2="13"></line>
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
+            <span>Word</span>
           </button>
         </div>
       </div>
@@ -972,16 +981,16 @@ const deleteProduct = async (product) => {
             <circle cx="11" cy="11" r="8"></circle>
             <path d="m21 21-4.35-4.35"></path>
           </svg>
-          <input 
-            type="text" 
-            v-model="filterName" 
-            placeholder="Buscar productos..."
+          <input
+            type="text"
+            v-model="filterName"
+            placeholder="Buscar productos por nombre..."
           />
         </div>
 
         <div class="view-toggles">
-          <button 
-            @click="viewMode = 'grid'" 
+          <button
+            @click="viewMode = 'grid'"
             :class="{ active: viewMode === 'grid' }"
             class="view-btn"
           >
@@ -991,9 +1000,10 @@ const deleteProduct = async (product) => {
               <rect x="14" y="14" width="7" height="7"></rect>
               <rect x="3" y="14" width="7" height="7"></rect>
             </svg>
+            <span>Cuadrícula</span>
           </button>
-          <button 
-            @click="viewMode = 'list'" 
+          <button
+            @click="viewMode = 'list'"
             :class="{ active: viewMode === 'list' }"
             class="view-btn"
           >
@@ -1005,12 +1015,22 @@ const deleteProduct = async (product) => {
               <line x1="3" y1="12" x2="3.01" y2="12"></line>
               <line x1="3" y1="18" x2="3.01" y2="18"></line>
             </svg>
+            <span>Lista</span>
           </button>
         </div>
       </div>
 
+      <!-- Carga inicial -->
+      <div v-if="loadingProducts && products.length === 0" class="loading-grid">
+        <div v-for="n in 6" :key="n" class="skeleton-card">
+          <div class="skeleton-img"></div>
+          <div class="skeleton-line wide"></div>
+          <div class="skeleton-line"></div>
+        </div>
+      </div>
+
       <!-- Empty state -->
-      <div v-if="filteredProducts.length === 0" class="empty-state">
+      <div v-else-if="filteredProducts.length === 0" class="empty-state">
         <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <rect x="1" y="3" width="15" height="13"></rect>
           <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
@@ -1024,7 +1044,13 @@ const deleteProduct = async (product) => {
       <div v-else-if="viewMode === 'grid'" class="products-grid">
         <div v-for="p in filteredProducts" :key="p.id" class="product-card">
           <div class="product-image">
-            <img v-if="resolveImageUrl(p.image_url)" :src="resolveImageUrl(p.image_url)" :alt="p.name" />
+            <img
+              v-if="resolveImageUrl(p.image_url)"
+              :src="resolveImageUrl(p.image_url)"
+              :alt="p.name"
+              loading="lazy"
+              decoding="async"
+            />
             <div v-else class="image-placeholder">
               <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -1039,18 +1065,26 @@ const deleteProduct = async (product) => {
 
           <div class="product-body">
             <h3 class="product-name">{{ p.name }}</h3>
-            
+
             <div class="product-prices">
               <div class="price-item">
                 <span class="price-label">Base</span>
-                <span class="price-value">S/ {{ p.price }}</span>
+                <span class="price-value">S/ {{ Number(p.price).toFixed(2) }}</span>
               </div>
-              <div class="price-item">
+              <div class="price-item highlight">
                 <span class="price-label">Venta</span>
-                <span class="price-value primary">S/ {{ p.sale_price }}</span>
+                <span class="price-value primary">S/ {{ Number(p.sale_price).toFixed(2) }}</span>
               </div>
             </div>
-            <svg v-if="p.barcode" :id="`barcode-${p.id}`" class="barcode"></svg>
+
+            <div class="profit-strip">
+              <span>Ganancia: +S/ {{ getProfit(p).toFixed(2) }}</span>
+              <span class="profit-pill">{{ getProfitPercentage(p) }}%</span>
+            </div>
+
+            <div v-if="p.barcode" class="barcode-box">
+              <svg :id="`barcode-${p.id}`" class="barcode"></svg>
+            </div>
 
             <div class="product-actions">
               <button @click="editProduct(p)" class="action-btn edit" title="Editar">
@@ -1058,6 +1092,7 @@ const deleteProduct = async (product) => {
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                 </svg>
+                <span>Editar</span>
               </button>
               <button v-if="p.barcode" @click="downloadBarcode(p)" class="action-btn download" title="Descargar código de barras">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1065,12 +1100,14 @@ const deleteProduct = async (product) => {
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
+                <span>Código</span>
               </button>
               <button @click="deleteProduct(p)" class="action-btn delete" title="Eliminar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                 </svg>
+                <span>Borrar</span>
               </button>
             </div>
           </div>
@@ -1081,7 +1118,13 @@ const deleteProduct = async (product) => {
       <div v-else class="products-list">
         <div v-for="p in filteredProducts" :key="p.id" class="product-row">
           <div class="row-image">
-            <img v-if="resolveImageUrl(p.image_url)" :src="resolveImageUrl(p.image_url)" :alt="p.name" />
+            <img
+              v-if="resolveImageUrl(p.image_url)"
+              :src="resolveImageUrl(p.image_url)"
+              :alt="p.name"
+              loading="lazy"
+              decoding="async"
+            />
             <div v-else class="image-placeholder-small">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
@@ -1093,35 +1136,42 @@ const deleteProduct = async (product) => {
 
           <div class="row-content">
             <div class="row-main">
-              <h4>{{ p.name }}</h4>
+              <div class="row-title-line">
+                <h4>{{ p.name }}</h4>
+                <span class="detail-badge" :class="{ low: p.stock < 10 }">
+                  Stock: {{ p.stock }} {{ p.unit_type === 'WEIGHT' ? 'kg' : 'und' }}
+                </span>
+              </div>
               <div class="row-details">
-                <span class="detail-badge">{{ p.stock }} {{ p.unit_type === 'WEIGHT' ? 'kg' : 'und' }}</span>
-                <span class="detail-price">Base: S/ {{ p.price }}</span>
-                <span class="detail-price">Venta: S/ {{ p.sale_price }}</span>
-                <span class="detail-profit">+S/ {{ getProfit(p) }} ({{ getProfitPercentage(p) }}%)</span>
+                <span class="detail-price">Base: S/ {{ Number(p.price).toFixed(2) }}</span>
+                <span class="detail-sale">Venta: S/ {{ Number(p.sale_price).toFixed(2) }}</span>
+                <span class="detail-profit">+S/ {{ getProfit(p).toFixed(2) }} ({{ getProfitPercentage(p) }}%)</span>
               </div>
               <svg v-if="p.barcode" :id="`barcode-${p.id}`" class="barcode-list"></svg>
             </div>
-            
+
             <div class="row-actions">
-              <button @click="editProduct(p)" class="action-btn-small edit">
+              <button @click="editProduct(p)" class="list-btn edit" title="Editar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                   <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                 </svg>
+                <span>Editar</span>
               </button>
-              <button v-if="p.barcode" @click="downloadBarcode(p)" class="action-btn-small print">
+              <button v-if="p.barcode" @click="downloadBarcode(p)" class="list-btn print" title="Descargar código de barras">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" y1="15" x2="12" y2="3"></line>
                 </svg>
+                <span>Código</span>
               </button>
-              <button @click="deleteProduct(p)" class="action-btn-small delete">
+              <button @click="deleteProduct(p)" class="list-btn delete" title="Eliminar">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                 </svg>
+                <span>Borrar</span>
               </button>
             </div>
           </div>
@@ -1211,9 +1261,9 @@ const deleteProduct = async (product) => {
           <div class="form-group">
             <label>Imagen del producto</label>
             <div class="file-upload">
-              <input 
-                type="file" 
-                accept="image/*" 
+              <input
+                type="file"
+                accept="image/*"
                 @change="onFileChange"
                 id="file-input"
               />
@@ -1298,7 +1348,7 @@ const deleteProduct = async (product) => {
 <style scoped>
 .page {
   min-height: 100vh;
-  background: #f4f6f8;
+  background: #f1f5f9;
   padding: 24px;
   font-family: 'Inter', system-ui, sans-serif;
 }
@@ -1311,95 +1361,106 @@ const deleteProduct = async (product) => {
 .page-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 24px;
+  align-items: center;
+  margin-bottom: 20px;
   flex-wrap: wrap;
   gap: 16px;
+  background: white;
+  padding: 18px 22px;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
 }
 
 .header-content h2 {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
   color: #0f172a;
   margin: 0 0 4px 0;
+  letter-spacing: -0.02em;
 }
 
 .subtitle {
   color: #64748b;
   font-size: 14px;
   margin: 0;
+  font-weight: 500;
 }
 
 .header-actions {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .btn-add {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   background: #0b3c5d;
   color: white;
   border: none;
-  padding: 10px 18px;
+  padding: 10px 16px;
   border-radius: 12px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
 }
 
 .btn-add:hover {
-  background: #1fa2c1;
+  background: #082d46;
   transform: translateY(-1px);
 }
 
 .btn-scan {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #1fa2c1;
+  background: #0e7490;
   color: white;
   border: none;
-  padding: 10px 18px;
+  padding: 10px 16px;
   border-radius: 12px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
 }
 
 .btn-scan:hover {
-  background: #0b3c5d;
+  background: #155e75;
   transform: translateY(-1px);
 }
 
 .btn-secondary {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: white;
-  color: #475569;
-  border: 1px solid #e2e8f0;
+  gap: 6px;
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #cbd5e1;
   padding: 10px 14px;
   border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
 }
 
 .btn-secondary:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
 }
 
 .toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 14px;
+  margin-bottom: 20px;
   flex-wrap: wrap;
 }
 
@@ -1408,15 +1469,22 @@ const deleteProduct = async (product) => {
   align-items: center;
   gap: 10px;
   background: white;
-  padding: 10px 16px;
+  padding: 11px 16px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #cbd5e1;
   flex: 1;
-  max-width: 400px;
+  min-width: 240px;
+  max-width: 440px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.search-box:focus-within {
+  border-color: #0b3c5d;
+  box-shadow: 0 0 0 3px rgba(11, 60, 93, 0.08);
 }
 
 .search-box svg {
-  color: #94a3b8;
+  color: #64748b;
   flex-shrink: 0;
 }
 
@@ -1426,6 +1494,7 @@ const deleteProduct = async (product) => {
   flex: 1;
   font-size: 14px;
   color: #0f172a;
+  background: transparent;
 }
 
 .view-toggles {
@@ -1433,25 +1502,29 @@ const deleteProduct = async (product) => {
   gap: 4px;
   background: white;
   padding: 4px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
 }
 
 .view-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 8px 14px;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  color: #64748b;
-  transition: all 0.2s ease;
+  color: #475569;
+  transition: all 0.18s ease;
 }
 
 .view-btn:hover {
   background: #f1f5f9;
+  color: #0f172a;
 }
 
 .view-btn.active {
@@ -1459,31 +1532,78 @@ const deleteProduct = async (product) => {
   color: white;
 }
 
+/* Skeleton loading */
+.loading-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 20px;
+}
+
+.skeleton-card {
+  background: white;
+  border-radius: 16px;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+}
+
+.skeleton-img {
+  height: 170px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s infinite;
+  margin-bottom: 12px;
+}
+
+.skeleton-line {
+  height: 14px;
+  width: 65%;
+  border-radius: 6px;
+  background: #e2e8f0;
+  margin-top: 8px;
+}
+
+.skeleton-line.wide {
+  width: 90%;
+  height: 18px;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Grid view */
 .products-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 18px;
 }
 
 .product-card {
   background: white;
   border-radius: 16px;
+  border: 1px solid #e2e8f0;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
   transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
 }
 
 .product-card:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+  border-color: #cbd5e1;
   transform: translateY(-2px);
 }
 
 .product-image {
   position: relative;
   width: 100%;
-  height: 200px;
-  background: #f1f5f9;
+  height: 185px;
+  background: #f8fafc;
   overflow: hidden;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .product-image img {
@@ -1498,116 +1618,159 @@ const deleteProduct = async (product) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #cbd5e1;
+  color: #94a3b8;
 }
 
 .stock-badge {
   position: absolute;
-  top: 12px;
-  right: 12px;
-  background: #10b981;
+  top: 10px;
+  right: 10px;
+  background: #059669;
   color: white;
-  padding: 4px 10px;
-  border-radius: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
 
 .stock-badge.low {
-  background: #ef4444;
+  background: #dc2626;
 }
 
 .product-body {
   padding: 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 .product-name {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: #0f172a;
   margin: 0 0 12px 0;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .product-prices {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
 }
 
 .price-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
+}
+
+.price-item.highlight {
+  border-left: 1px solid #e2e8f0;
+  padding-left: 10px;
 }
 
 .price-label {
-  font-size: 12px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: #64748b;
+  font-weight: 600;
 }
 
 .price-value {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: #334155;
 }
 
 .price-value.primary {
+  font-size: 17px;
   color: #0b3c5d;
 }
 
-.barcode {
-  width: 100%;
-  height: auto;
-  margin: 12px 0;
+.profit-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15803d;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  margin-bottom: 10px;
 }
 
-.barcode-list {
-  width: 100%;
-  max-width: 200px;
+.profit-pill {
+  background: #dcfce7;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.barcode-box {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 6px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.barcode {
+  max-width: 100%;
   height: auto;
-  margin-top: 8px;
 }
 
 .product-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+  margin-top: auto;
 }
 
 .action-btn {
-  flex: 1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  gap: 5px;
+  padding: 9px 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
 }
 
 .action-btn.edit {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #e0f2fe;
+  color: #0369a1;
 }
 
 .action-btn.edit:hover {
-  background: #bfdbfe;
+  background: #bae6fd;
 }
 
 .action-btn.download {
-  background: #e0e7ff;
-  color: #4338ca;
+  background: #eef2ff;
+  color: #3730a3;
 }
 
 .action-btn.download:hover {
-  background: #c7d2fe;
+  background: #e0e7ff;
 }
 
 .action-btn.delete {
   background: #fee2e2;
-  color: #dc2626;
+  color: #b91c1c;
 }
 
 .action-btn.delete:hover {
@@ -1618,25 +1781,31 @@ const deleteProduct = async (product) => {
 .products-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .product-row {
   display: flex;
   align-items: center;
   background: white;
+  border: 1px solid #e2e8f0;
   border-radius: 14px;
-  padding: 14px 20px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.03);
-  gap: 20px;
+  padding: 14px 18px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  gap: 16px;
+}
+
+.product-row:hover {
+  border-color: #cbd5e1;
 }
 
 .row-image {
-  width: 60px;
-  height: 60px;
-  border-radius: 10px;
+  width: 68px;
+  height: 68px;
+  border-radius: 12px;
   overflow: hidden;
-  background: #f1f5f9;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
   flex-shrink: 0;
 }
 
@@ -1652,7 +1821,7 @@ const deleteProduct = async (product) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #cbd5e1;
+  color: #94a3b8;
 }
 
 .row-content {
@@ -1661,62 +1830,134 @@ const deleteProduct = async (product) => {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
+}
+
+.row-main {
+  flex: 1;
+  min-width: 240px;
+}
+
+.row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
 }
 
 .row-main h4 {
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   color: #0f172a;
-  margin: 0 0 4px 0;
+  margin: 0;
 }
 
 .row-details {
   display: flex;
-  gap: 16px;
-  font-size: 14px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
   color: #64748b;
   flex-wrap: wrap;
 }
 
 .detail-badge {
-  background: #e2e8f0;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  color: #334155;
+  background: #dcfce7;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #166534;
+}
+
+.detail-badge.low {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .detail-price {
   font-weight: 600;
-  color: #0f172a;
+  color: #475569;
+  background: #f8fafc;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+}
+
+.detail-sale {
+  font-weight: 700;
+  color: #0b3c5d;
+  background: #e0f2fe;
+  padding: 3px 8px;
+  border-radius: 6px;
 }
 
 .detail-profit {
-  color: #16a34a;
-  font-weight: 600;
+  color: #15803d;
+  font-weight: 700;
+  background: #f0fdf4;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.barcode-list {
+  max-width: 190px;
+  height: auto;
+  margin-top: 8px;
+  display: block;
 }
 
 .row-actions {
   display: flex;
   gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
 }
 
-.action-btn-small {
-  width: 36px;
-  height: 36px;
-  display: flex;
+.list-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  min-height: 36px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
+  white-space: nowrap;
 }
 
-.action-btn-small.edit { background: #dbeafe; color: #1e40af; }
-.action-btn-small.print { background: #e0e7ff; color: #4338ca; }
-.action-btn-small.delete { background: #fee2e2; color: #dc2626; }
+.list-btn.edit {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.list-btn.edit:hover {
+  background: #bae6fd;
+}
+
+.list-btn.print {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.list-btn.print:hover {
+  background: #e0e7ff;
+}
+
+.list-btn.delete {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.list-btn.delete:hover {
+  background: #fecaca;
+}
 
 /* Modal Styles */
 .modal-backdrop {
@@ -1777,7 +2018,7 @@ const deleteProduct = async (product) => {
 }
 
 .close-btn:hover {
-  background: #e2e8f0;
+  background: #cbd5e1;
   color: #0f172a;
 }
 
@@ -1845,7 +2086,7 @@ const deleteProduct = async (product) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1fa2c1;
+  background: #0e7490;
   color: white;
   border: none;
   border-radius: 10px;
@@ -1939,7 +2180,7 @@ const deleteProduct = async (product) => {
 }
 
 .btn-confirm:hover {
-  background: #1fa2c1;
+  background: #082d46;
 }
 
 .btn-cancel-modal {
@@ -1964,13 +2205,16 @@ const deleteProduct = async (product) => {
   align-items: center;
   justify-content: center;
   padding: 60px 20px;
-  color: #94a3b8;
+  color: #64748b;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
   gap: 16px;
 }
 
 .empty-state p {
   font-size: 16px;
-  font-weight: 500;
+  font-weight: 600;
   margin: 0;
 }
 
@@ -2153,8 +2397,33 @@ const deleteProduct = async (product) => {
 }
 
 /* =========================
-   MODAL RESPONSIVE
+   RESPONSIVE
 ========================= */
+@media (max-width: 700px) {
+  .page {
+    padding: 14px;
+  }
+
+  .product-row {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .row-content {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .row-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+}
+
 @media (max-width: 600px) {
   .modal-backdrop {
     padding: 10px;
