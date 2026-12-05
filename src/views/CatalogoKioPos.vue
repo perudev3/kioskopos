@@ -20,9 +20,13 @@
               Abierto ahora
             </div>
 
-            <!-- ── Botón Compartir Catálogo (solo visible para el dueño dentro de la app) ── -->
+            <!-- ── Botones Compartir y Generar QR (solo visibles para el dueño dentro de la app) ── -->
             <button v-if="isOwner" class="share-catalog-btn" @click="shareCatalog" title="Compartir catálogo">
               <span>🔗</span> Compartir Catálogo
+            </button>
+
+            <button v-if="isOwner" class="share-catalog-btn" @click="showCatalogQr" title="Generar código QR del catálogo">
+              <span>📱</span> Código QR
             </button>
           </div>
         </div>
@@ -572,9 +576,9 @@ watch(showCart, (open) => {
 
 /* =========================
    ACTUALIZACIÓN AUTOMÁTICA DEL CATÁLOGO
-   - Se refresca cada REFRESH_MS en segundo plano
-   - Se pausa si la pestaña está oculta y se refresca al volver
-   - Si el stock cambia mientras el cliente arma su pedido, el carrito
+- Se refresca cada REFRESH_MS en segundo plano
+- Se pausa si la pestaña está oculta y se refresca al volver
+- Si el stock cambia mientras el cliente arma su pedido, el carrito
      se ajusta (se quita lo agotado / se limita a lo disponible)
 ========================= */
 let refreshTimer = null;
@@ -771,6 +775,47 @@ const shareCatalog = async () => {
   } catch (err) {
     console.error('Error al copiar al portapapeles:', err);
     alert('Copia este enlace: ' + catalogUrl);
+  }
+};
+
+// ── Función para mostrar y descargar el código QR del catálogo ──
+const showCatalogQr = async () => {
+  const catalogUrl = window.location.href;
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=${encodeURIComponent(catalogUrl)}`;
+
+  const result = await Swal.fire({
+    title: `QR de ${storeName.value}`,
+    html: `
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:8px;">
+        <div style="background:#fff;padding:12px;border-radius:16px;border:1px solid #e2e8f0;box-shadow:0 4px 12px rgba(15,43,91,0.08);">
+          <img src="${qrImageUrl}" alt="Código QR del catálogo" style="width:240px;height:240px;display:block;" />
+        </div>
+        <p style="margin:0;font-size:0.88rem;color:#475569;">
+          Tus clientes pueden escanear este código con la cámara de su celular para abrir tu catálogo.
+        </p>
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: '⬇️ Descargar QR',
+    cancelButtonText: 'Cerrar',
+    confirmButtonColor: '#0f2b5b',
+  });
+
+  if (result.isConfirmed) {
+    try {
+      const response = await fetch(qrImageUrl);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `QR-Catalogo-${storeName.value.replace(/\s+/g, '-')}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      window.open(qrImageUrl, '_blank');
+    }
   }
 };
 
