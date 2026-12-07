@@ -660,6 +660,47 @@ const onDetected = (data) => {
 }
 
 /* =========================
+   LECTOR USB / BLUETOOTH (pistola que escribe como teclado)
+   Funciona sin foco en ningún campo y reutiliza onDetected, igual que la cámara:
+   producto existente -> carrito, código nuevo -> registro rápido.
+========================= */
+let wedgeBuffer = ''
+let wedgeLast = 0
+
+// Los toast de Swal no deben bloquear el escaneo (si no, el siguiente producto se ignora)
+const swalBlocking = () =>
+  Swal.isVisible() && !Swal.getPopup()?.classList.contains('swal2-toast')
+
+const onWindowKeydown = (e) => {
+  if (showScanner.value || showPayment.value || showQuickCreate.value || showWeightSelector.value) return
+  if (swalBlocking()) return
+
+  const tag = (e.target?.tagName || '').toLowerCase()
+  if (['input', 'textarea', 'select'].includes(tag)) return
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+
+  const now = Date.now()
+  if (now - wedgeLast > 60) wedgeBuffer = ''
+  wedgeLast = now
+
+  if (e.key === 'Enter') {
+    if (wedgeBuffer.length >= 6) {
+      const code = wedgeBuffer
+      wedgeBuffer = ''
+      e.preventDefault() // evita que el Enter active un botón que quedó con foco
+      onDetected({ codeResult: { code } })
+    }
+    wedgeBuffer = ''
+    return
+  }
+
+  if (e.key.length === 1) wedgeBuffer += e.key
+}
+
+onMounted(() => window.addEventListener('keydown', onWindowKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onWindowKeydown))
+
+/* =========================
    CARGAR PRODUCTOS DESDE LA API
 ========================= */
 const loadProducts = async () => {
