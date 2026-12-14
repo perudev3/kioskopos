@@ -508,7 +508,12 @@ const saveRestock = async () => {
 
   restockSaving.value = true;
   try {
-    await api.put(`/products/${product.id}`, { stock: stockToSave });
+    await api.patch(`/products/${product.id}/stock`, {
+      mode: restockMode.value,
+      quantity: Number(restockQty.value),
+      unit: isWeight.value ? weightUnit.value : 'unit',
+      unit_type: activeUnit.value
+    });
     showRestock.value = false;
     restockProduct.value = null;
     await loadDashboard();
