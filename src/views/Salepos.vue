@@ -172,7 +172,8 @@ const setGrams = (g) => { selectedGrams.value = g }
 
 const openWeightSelector = async (product) => {
   selectedProductForWeight.value = product
-  selectedGrams.value = 1000
+  const remainingGrams = Math.floor(Math.max(0, Number(product.stock) - weightInCart(product.id)) * 1000)
+  selectedGrams.value = Math.min(1000, remainingGrams)
   showWeightSelector.value = true
   await nextTick()
   gramsInput.value?.focus()
