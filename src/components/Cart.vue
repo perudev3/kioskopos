@@ -90,10 +90,10 @@ const cartCount = computed(() => {
 
           <div class="item-details">
             <span class="unit-price">
-              S/ {{ Number(p.sale_price).toFixed(2) }} c/u
+              S/ {{ Number(p.sale_price).toFixed(2) }} {{ p.is_weight_product ? 'por porción' : 'c/u' }}
               <span v-if="p.is_weight_product" class="weight-unit">({{ p.weight }}kg)</span>
             </span>
-            <span class="stock-info" :class="{ warning: p.quantity >= p.stock }">
+            <span class="stock-info" :class="{ warning: isAtMaxStock(p) }">
               Stock: {{ Number(p.stock).toFixed(p.is_weight_product ? 3 : 0) }} {{ p.is_weight_product ? 'kg' : 'und' }}
             </span>
           </div>
