@@ -201,13 +201,14 @@ const confirmWeightSelection = () => {
   const weightLabel = formatWeight(kg)
 
   const existingItem = cart.value.find(
-    p => p.id === product.id && p.weight === kg
+    p => p.id === product.id && p.is_weight_product && Math.abs(Number(p.weight) - kg) < 0.000001
   )
 
   if (existingItem) {
     existingItem.quantity++
   } else {
     cart.value.push({
+      cart_key: `weight-${product.id}-${grams}`,
       id: product.id,
       name: product.name,
       displayName: `${product.name} (${weightLabel})`,
@@ -216,10 +217,10 @@ const confirmWeightSelection = () => {
       category: product.category,
       unit_type: product.unit_type,
       user_id: product.user_id,
-      stock: product.stock,
+      stock: Number(product.stock),
       sale_price: priceForWeight,
       price: priceForWeight,
-      original_price: product.sale_price,
+      original_price: Number(product.sale_price),
       weight: kg,
       is_weight_product: true,
       quantity: 1
@@ -252,14 +253,25 @@ const selectedQR = computed(() => {
   ) || null
 })
 
-const updateQuantity = (id, newQty) => {
-  const item = cart.value.find(p => p.id === id)
+const updateQuantity = (cartKey, newQty) => {
+  const item = cart.value.find(p => p.cart_key === cartKey)
   if (!item) return
   if (newQty <= 0) {
-    cart.value = cart.value.filter(p => p.id !== id)
+    cart.value = cart.value.filter(p => p.cart_key !== cartKey)
     return
   }
-  if (newQty > item.stock) return
+
+  if (item.is_weight_product) {
+    const otherWeight = weightInCart(item.id) - (Number(item.weight) * Number(item.quantity))
+    const requestedWeight = otherWeight + (Number(item.weight) * Number(newQty))
+    if (requestedWeight > Number(item.stock) + 0.000001) {
+      toast('warning', `Stock insuficiente. Disponible: ${formatWeight(Math.max(0, Number(item.stock) - otherWeight))}`, 1800)
+      return
+    }
+  } else if (newQty > Number(item.stock)) {
+    toast('warning', `Stock insuficiente. Disponible: ${item.stock} unidades`, 1800)
+    return
+  }
   item.quantity = newQty
 }
 
@@ -742,10 +754,12 @@ const addToCart = (product) => {
   } else {
     cart.value.push({
       ...product,
+      cart_key: `unit-${product.id}`,
       image_url: cartImageUrl(product.image_url),
       quantity: 1,
-      price: product.sale_price,
-      weight: null
+      price: Number(product.sale_price),
+      weight: null,
+      is_weight_product: false
     })
   }
 
@@ -754,7 +768,7 @@ const addToCart = (product) => {
 
 const cancelWeightSelectionAndClose = cancelWeightSelection
 
-const removeFromCart = (id) => { cart.value = cart.value.filter(p => p.id !== id) }
+const removeFromCart = (cartKey) => { cart.value = cart.value.filter(p => p.cart_key !== cartKey) }
 
 /* =========================
    TOTAL
