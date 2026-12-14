@@ -168,6 +168,12 @@ const weightInCart = (productId) =>
     .filter(p => p.id === productId && p.is_weight_product)
     .reduce((sum, p) => sum + p.weight * p.quantity, 0)
 
+const availableWeight = computed(() => {
+  const product = selectedProductForWeight.value
+  if (!product) return 0
+  return Math.max(0, Number(product.stock) - weightInCart(product.id))
+})
+
 const setGrams = (g) => { selectedGrams.value = g }
 
 const openWeightSelector = async (product) => {
@@ -2378,9 +2384,3 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 </style>
-
-const availableWeight = computed(() => {
-  const product = selectedProductForWeight.value
-  if (!product) return 0
-  return Math.max(0, Number(product.stock) - weightInCart(product.id))
-})
