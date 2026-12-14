@@ -10,15 +10,20 @@ const props = defineProps({
 
 const emit = defineEmits(['remove', 'pay', 'update-quantity'])
 
+const usedWeightForProduct = (product) => props.cart
+  .filter(item => item.id === product.id && item.is_weight_product)
+  .reduce((sum, item) => sum + Number(item.weight) * Number(item.quantity), 0)
+
+const remainingWeightForProduct = (product) => Math.max(0, Number(product.stock) - usedWeightForProduct(product))
+
 const handleIncreaseQuantity = (product) => {
   const consumed = Number(product.weight || 0) * Number(product.quantity || 0)
-  const nextConsumed = consumed + (product.is_weight_product ? Number(product.weight) : 1)
-  if (product.is_weight_product ? nextConsumed > Number(product.stock) + 0.000001 : product.quantity >= Number(product.stock)) {
+  if (product.is_weight_product ? remainingWeightForProduct(product) < Number(product.weight) - 0.000001 : product.quantity >= Number(product.stock)) {
     Swal.fire({
       icon: 'warning',
       title: 'Stock insuficiente',
       text: product.is_weight_product
-        ? `Solo quedan ${Math.max(0, Number(product.stock) - consumed).toFixed(3)} kg disponibles de ${product.name}`
+        ? `Solo quedan ${remainingWeightForProduct(product).toFixed(3)} kg disponibles de ${product.name}`
         : `Solo hay ${product.stock} unidades disponibles de ${product.name}`,
       confirmButtonColor: '#0b3c5d'
     })
@@ -33,7 +38,7 @@ const handleDecreaseQuantity = (product) => {
 
 const isAtMaxStock = (product) => {
   if (product.is_weight_product) {
-    return (Number(product.weight) * Number(product.quantity)) >= Number(product.stock) - 0.000001
+    return remainingWeightForProduct(product) < Number(product.weight) - 0.000001
   }
   return Number(product.quantity) >= Number(product.stock)
 }
@@ -95,6 +100,7 @@ const cartCount = computed(() => {
             </span>
             <span class="stock-info" :class="{ warning: isAtMaxStock(p) }">
               Stock: {{ Number(p.stock).toFixed(p.is_weight_product ? 3 : 0) }} {{ p.is_weight_product ? 'kg' : 'und' }}
+              <template v-if="p.is_weight_product"> · Restante: {{ remainingWeightForProduct(p).toFixed(3) }} kg</template>
             </span>
           </div>
 
