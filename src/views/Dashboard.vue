@@ -504,8 +504,6 @@ const saveRestock = async () => {
   if (!restockValid.value || restockSaving.value || !restockProduct.value) return;
 
   const product = restockProduct.value;
-  const stockToSave = newStock.value;
-
   restockSaving.value = true;
   try {
     await api.patch(`/products/${product.id}/stock`, {
