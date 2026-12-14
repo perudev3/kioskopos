@@ -168,11 +168,18 @@ const weightInCart = (productId) =>
     .filter(p => p.id === productId && p.is_weight_product)
     .reduce((sum, p) => sum + p.weight * p.quantity, 0)
 
+const availableWeight = computed(() => {
+  const product = selectedProductForWeight.value
+  if (!product) return 0
+  return Math.max(0, Number(product.stock) - weightInCart(product.id))
+})
+
 const setGrams = (g) => { selectedGrams.value = g }
 
 const openWeightSelector = async (product) => {
   selectedProductForWeight.value = product
-  selectedGrams.value = 1000
+  const remainingGrams = Math.floor(Math.max(0, Number(product.stock) - weightInCart(product.id)) * 1000)
+  selectedGrams.value = Math.min(1000, remainingGrams)
   showWeightSelector.value = true
   await nextTick()
   gramsInput.value?.focus()
@@ -192,7 +199,7 @@ const confirmWeightSelection = () => {
 
   const kg = grams / 1000
   const stock = Number(product.stock)
-  if (weightInCart(product.id) + kg > stock + 1e-9) {
+  if (kg > availableWeight.value + 1e-9) {
     toast('warning', `Stock insuficiente (${stock} kg disponibles)`, 2000)
     return
   }
@@ -201,13 +208,14 @@ const confirmWeightSelection = () => {
   const weightLabel = formatWeight(kg)
 
   const existingItem = cart.value.find(
-    p => p.id === product.id && p.weight === kg
+    p => p.id === product.id && p.is_weight_product && Math.abs(Number(p.weight) - kg) < 0.000001
   )
 
   if (existingItem) {
     existingItem.quantity++
   } else {
     cart.value.push({
+      cart_key: `weight-${product.id}-${grams}`,
       id: product.id,
       name: product.name,
       displayName: `${product.name} (${weightLabel})`,
@@ -216,10 +224,10 @@ const confirmWeightSelection = () => {
       category: product.category,
       unit_type: product.unit_type,
       user_id: product.user_id,
-      stock: product.stock,
+      stock: Number(product.stock),
       sale_price: priceForWeight,
       price: priceForWeight,
-      original_price: product.sale_price,
+      original_price: Number(product.sale_price),
       weight: kg,
       is_weight_product: true,
       quantity: 1
@@ -252,14 +260,25 @@ const selectedQR = computed(() => {
   ) || null
 })
 
-const updateQuantity = (id, newQty) => {
-  const item = cart.value.find(p => p.id === id)
+const updateQuantity = (cartKey, newQty) => {
+  const item = cart.value.find(p => p.cart_key === cartKey)
   if (!item) return
   if (newQty <= 0) {
-    cart.value = cart.value.filter(p => p.id !== id)
+    cart.value = cart.value.filter(p => p.cart_key !== cartKey)
     return
   }
-  if (newQty > item.stock) return
+
+  if (item.is_weight_product) {
+    const otherWeight = weightInCart(item.id) - (Number(item.weight) * Number(item.quantity))
+    const requestedWeight = otherWeight + (Number(item.weight) * Number(newQty))
+    if (requestedWeight > Number(item.stock) + 0.000001) {
+      toast('warning', `Stock insuficiente. Disponible: ${formatWeight(Math.max(0, Number(item.stock) - otherWeight))}`, 1800)
+      return
+    }
+  } else if (newQty > Number(item.stock)) {
+    toast('warning', `Stock insuficiente. Disponible: ${item.stock} unidades`, 1800)
+    return
+  }
   item.quantity = newQty
 }
 
@@ -742,10 +761,12 @@ const addToCart = (product) => {
   } else {
     cart.value.push({
       ...product,
+      cart_key: `unit-${product.id}`,
       image_url: cartImageUrl(product.image_url),
       quantity: 1,
-      price: product.sale_price,
-      weight: null
+      price: Number(product.sale_price),
+      weight: null,
+      is_weight_product: false
     })
   }
 
@@ -754,7 +775,7 @@ const addToCart = (product) => {
 
 const cancelWeightSelectionAndClose = cancelWeightSelection
 
-const removeFromCart = (id) => { cart.value = cart.value.filter(p => p.id !== id) }
+const removeFromCart = (cartKey) => { cart.value = cart.value.filter(p => p.cart_key !== cartKey) }
 
 /* =========================
    TOTAL
@@ -1147,12 +1168,14 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
                 type="number"
                 inputmode="numeric"
                 min="1"
+                :max="Math.floor(availableWeight * 1000)"
                 step="1"
                 placeholder="0"
               />
               <em>g</em>
             </div>
             <small v-if="selectedGrams > 0">= {{ formatWeight(selectedWeight) }}</small>
+            <small class="available-weight">Disponible para esta venta: {{ formatWeight(availableWeight) }}</small>
           </label>
 
           <div class="weight-options">
@@ -1194,7 +1217,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
           <button type="button" class="btn-cancel-weight" @click="cancelWeightSelection">
             Cancelar
           </button>
-          <button type="submit" class="btn-confirm-weight">
+          <button type="submit" class="btn-confirm-weight" :disabled="!selectedGrams || selectedGrams > availableWeight * 1000">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>

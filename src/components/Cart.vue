@@ -10,25 +10,37 @@ const props = defineProps({
 
 const emit = defineEmits(['remove', 'pay', 'update-quantity'])
 
+const usedWeightForProduct = (product) => props.cart
+  .filter(item => item.id === product.id && item.is_weight_product)
+  .reduce((sum, item) => sum + Number(item.weight) * Number(item.quantity), 0)
+
+const remainingWeightForProduct = (product) => Math.max(0, Number(product.stock) - usedWeightForProduct(product))
+
 const handleIncreaseQuantity = (product) => {
-  if (product.quantity >= product.stock) {
+  const consumed = Number(product.weight || 0) * Number(product.quantity || 0)
+  if (product.is_weight_product ? remainingWeightForProduct(product) < Number(product.weight) - 0.000001 : product.quantity >= Number(product.stock)) {
     Swal.fire({
       icon: 'warning',
       title: 'Stock insuficiente',
-      text: `Solo hay ${product.stock} unidades disponibles de ${product.name}`,
+      text: product.is_weight_product
+        ? `Solo quedan ${remainingWeightForProduct(product).toFixed(3)} kg disponibles de ${product.name}`
+        : `Solo hay ${product.stock} unidades disponibles de ${product.name}`,
       confirmButtonColor: '#0b3c5d'
     })
     return
   }
-  emit('update-quantity', product.id, product.quantity + 1)
+  emit('update-quantity', product.cart_key, product.quantity + 1)
 }
 
 const handleDecreaseQuantity = (product) => {
-  emit('update-quantity', product.id, product.quantity - 1)
+  emit('update-quantity', product.cart_key, product.quantity - 1)
 }
 
 const isAtMaxStock = (product) => {
-  return product.quantity >= product.stock
+  if (product.is_weight_product) {
+    return remainingWeightForProduct(product) < Number(product.weight) - 0.000001
+  }
+  return Number(product.quantity) >= Number(product.stock)
 }
 
 const cartCount = computed(() => {
@@ -50,7 +62,7 @@ const cartCount = computed(() => {
 
     <!-- Items -->
     <div class="cart-items" v-if="cart.length > 0">
-      <div v-for="p in cart" :key="`${p.id}-${p.weight || 'normal'}`" class="cart-item">
+      <div v-for="p in cart" :key="p.cart_key || `${p.id}-${p.weight || 'normal'}`" class="cart-item">
         <!-- Imagen del producto -->
         <div class="item-image">
           <img v-if="p.image_url" :src="p.image_url" :alt="p.name" />
@@ -67,7 +79,7 @@ const cartCount = computed(() => {
         <div class="item-content">
           <div class="item-header">
             <h4 class="item-name">{{ p.displayName || p.name }}</h4>
-            <button class="remove-btn" @click="$emit('remove', p.id)">
+            <button class="remove-btn" @click="$emit('remove', p.cart_key)">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -83,11 +95,12 @@ const cartCount = computed(() => {
 
           <div class="item-details">
             <span class="unit-price">
-              S/ {{ Number(p.sale_price).toFixed(2) }} c/u
+              S/ {{ Number(p.sale_price).toFixed(2) }} {{ p.is_weight_product ? 'por porción' : 'c/u' }}
               <span v-if="p.is_weight_product" class="weight-unit">({{ p.weight }}kg)</span>
             </span>
-            <span class="stock-info" :class="{ warning: p.quantity >= p.stock }">
-              Stock: {{ p.stock }}
+            <span class="stock-info" :class="{ warning: isAtMaxStock(p) }">
+              Stock: {{ Number(p.stock).toFixed(p.is_weight_product ? 3 : 0) }} {{ p.is_weight_product ? 'kg' : 'und' }}
+              <template v-if="p.is_weight_product"> · Restante: {{ remainingWeightForProduct(p).toFixed(3) }} kg</template>
             </span>
           </div>
 
@@ -105,7 +118,7 @@ const cartCount = computed(() => {
               </button>
 
               <div class="qty-display">
-                <span class="qty-value">{{ p.quantity }}</span>
+                <span class="qty-value">{{ p.quantity }} {{ p.is_weight_product ? 'porc.' : 'und' }}</span>
               </div>
 
               <button
