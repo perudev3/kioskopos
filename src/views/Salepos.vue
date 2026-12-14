@@ -1217,7 +1217,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
           <button type="button" class="btn-cancel-weight" @click="cancelWeightSelection">
             Cancelar
           </button>
-          <button type="submit" class="btn-confirm-weight">
+          <button type="submit" class="btn-confirm-weight" :disabled="!selectedGrams || selectedGrams > availableWeight * 1000">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
