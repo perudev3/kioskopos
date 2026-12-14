@@ -75,7 +75,7 @@ const exportPNG = async () => {
           <div class="line">
             <span v-if="Number(i.weight) > 0">
               {{ formatWeight(i.weight) }} × {{ i.quantity }} porción(es)
-              <small>Precio base: S/ {{ Number(i.product?.sale_price || 0).toFixed(2) }}/kg</small>
+              <small>Importe por porción: S/ {{ Number(i.price).toFixed(2) }}</small>
             </span>
             <span v-else>{{ i.quantity }} und × S/ {{ Number(i.price).toFixed(2) }}</span>
             <strong>S/ {{ Number(i.subtotal).toFixed(2) }}</strong>
