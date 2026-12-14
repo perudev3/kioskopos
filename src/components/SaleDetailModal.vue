@@ -6,6 +6,13 @@ import html2canvas from 'html2canvas'
 const props = defineProps({ sale: Object })
 const emit = defineEmits(['close'])
 
+const formatWeight = (kg) => {
+  const grams = Math.round(Number(kg || 0) * 1000)
+  if (grams >= 1000 && grams % 1000 === 0) return `${grams / 1000} kg`
+  if (grams >= 1000) return `${(grams / 1000).toFixed(3).replace(/0+$/, '').replace(/\\.$/, '')} kg`
+  return `${grams} g`
+}
+
 const items = ref([])
 const receiptRef = ref(null)
 
@@ -66,9 +73,13 @@ const exportPNG = async () => {
         >
           <div class="name">{{ i.product?.name || 'Producto' }}</div>
           <div class="line">
-            {{ i.quantity }} x S/ {{ Number(i.price).toFixed(2) }}
+            <span v-if="Number(i.weight) > 0">
+              {{ formatWeight(i.weight) }} × {{ i.quantity }} porción(es)
+              <small>Precio base: S/ {{ Number(i.product?.sale_price || 0).toFixed(2) }}/kg</small>
+            </span>
+            <span v-else>{{ i.quantity }} und × S/ {{ Number(i.price).toFixed(2) }}</span>
             <strong>S/ {{ Number(i.subtotal).toFixed(2) }}</strong>
-          </div>
+          </div>>
         </div>
 
         <hr />
