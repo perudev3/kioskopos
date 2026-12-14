@@ -205,7 +205,9 @@ const calculateNetProfit = (salesList) => {
       const qty = Number(item.quantity || 0);
       const salePrice = Number(item.price || 0);
       const basePrice = Number(item.product?.price || 0);
-      const profit = (salePrice - basePrice) * qty;
+      // Por peso: price es el importe de la porción y el precio base es por kg
+      const costQty = qty * (Number(item.weight) || 1);
+      const profit = salePrice * qty - basePrice * costQty;
       netProfit += profit;
     });
   });
