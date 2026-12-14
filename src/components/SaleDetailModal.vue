@@ -9,7 +9,7 @@ const emit = defineEmits(['close'])
 const formatWeight = (kg) => {
   const grams = Math.round(Number(kg || 0) * 1000)
   if (grams >= 1000 && grams % 1000 === 0) return `${grams / 1000} kg`
-  if (grams >= 1000) return `${(grams / 1000).toFixed(3).replace(/0+$/, '').replace(/\\.$/, '')} kg`
+  if (grams >= 1000) return `${(grams / 1000).toFixed(3)} kg`
   return `${grams} g`
 }
 
@@ -79,7 +79,7 @@ const exportPNG = async () => {
             </span>
             <span v-else>{{ i.quantity }} und × S/ {{ Number(i.price).toFixed(2) }}</span>
             <strong>S/ {{ Number(i.subtotal).toFixed(2) }}</strong>
-          </div>>
+          </div>
         </div>
 
         <hr />
