@@ -1162,6 +1162,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
                 type="number"
                 inputmode="numeric"
                 min="1"
+                :max="Math.floor(availableWeight * 1000)"
                 step="1"
                 placeholder="0"
               />
