@@ -192,7 +192,7 @@ const confirmWeightSelection = () => {
 
   const kg = grams / 1000
   const stock = Number(product.stock)
-  if (weightInCart(product.id) + kg > stock + 1e-9) {
+  if (kg > availableWeight.value + 1e-9) {
     toast('warning', `Stock insuficiente (${stock} kg disponibles)`, 2000)
     return
   }
@@ -1167,6 +1167,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
               <em>g</em>
             </div>
             <small v-if="selectedGrams > 0">= {{ formatWeight(selectedWeight) }}</small>
+            <small class="available-weight">Disponible para esta venta: {{ formatWeight(availableWeight) }}</small>
           </label>
 
           <div class="weight-options">
@@ -2375,3 +2376,9 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 </style>
+
+const availableWeight = computed(() => {
+  const product = selectedProductForWeight.value
+  if (!product) return 0
+  return Math.max(0, Number(product.stock) - weightInCart(product.id))
+})
