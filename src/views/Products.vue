@@ -1246,8 +1246,8 @@ const deleteProduct = async (product) => {
 
           <div class="form-row">
             <div class="form-group">
-              <label>Stock inicial</label>
-              <input v-model="stock" type="number" :step="unit_type === 'WEIGHT' ? '0.001' : '0.01'" placeholder="0" required />
+              <label>{{ unit_type === 'WEIGHT' ? 'Stock inicial (kg)' : 'Stock inicial (unidades)' }}</label>
+              <input v-model="stock" type="number" :step="unit_type === 'WEIGHT' ? '0.001' : '1'" placeholder="0" required />
             </div>
             <div class="form-group">
               <label>Tipo de unidad</label>
