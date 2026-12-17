@@ -9,7 +9,7 @@ const summary = ref(null)
 const recommendations = ref([])
 const lowStock = ref([])
 const expiring = ref([])
-const topProducts = ref([])
+const topProducts = ref([])\nconst reorderSuggestions = ref([])
 const suggested = ref(['¿Cuánto vendí hoy?','¿Qué productos debo reponer?','¿Cuánto tengo por cobrar?','¿Cuáles son mis productos más vendidos?','¿Cómo va mi ganancia este mes?'])
 const history = ref(null)
 const money = value => 'S/ ' + Number(value || 0).toFixed(2)
@@ -28,7 +28,7 @@ async function ask(value) {
     recommendations.value = data.recommendations || []
     lowStock.value = data.low_stock || []
     expiring.value = data.expiring_batches || []
-    topProducts.value = data.top_products || []
+    topProducts.value = data.top_products || []\n    reorderSuggestions.value = data.reorder_suggestions || []
     suggested.value = data.suggested_questions || suggested.value
   } catch (error) {
     messages.value.push({ role: 'assistant', text: error?.response?.data?.message || 'No pude consultar los datos de la tienda. Verifica tu conexión e inténtalo nuevamente.' })
@@ -77,6 +77,7 @@ onMounted(() => {
         <section><h3>Prioridades para hoy</h3><p v-for="(r,i) in recommendations" :key="i" class="recommendation"><span>↗</span>{{r}}</p><p v-if="!recommendations.length" class="muted">Consulta al asistente para obtener recomendaciones.</p></section>
         <section><h3>Productos por reponer</h3><div v-for="p in lowStock" :key="p.id" class="insight-line"><strong>{{p.name}}</strong><small>{{p.stock}} disponibles · mínimo {{p.minimum_stock}}</small></div><p v-if="!lowStock.length" class="muted">No hay productos bajo el mínimo.</p></section>
         <section><h3>Lotes próximos a vencer</h3><div v-for="(b,i) in expiring" :key="i" class="insight-line"><strong>{{b.name}}</strong><small>{{b.quantity_remaining}} disponibles · vence {{new Date(b.expires_at+'T00:00:00').toLocaleDateString('es-PE')}}</small></div><p v-if="!expiring.length" class="muted">Sin alertas de vencimiento en 30 días.</p></section>
+        <section><h3>Reposición sugerida (14 días)</h3><div v-for="p in reorderSuggestions" :key="p.product_id" class="insight-line"><strong>{{p.name}}</strong><small>Comprar aprox. {{Number(p.suggested_quantity).toFixed(3)}} {{p.unit}} · stock {{p.stock}}</small></div><p v-if="!reorderSuggestions.length" class="muted">Todavía no hay sugerencias basadas en ventas de 30 días.</p></section>
         <section><h3>Más vendidos del mes</h3><div v-for="(p,i) in topProducts" :key="i" class="insight-line"><strong>{{i+1}}. {{p.name}}</strong><small>{{Number(p.quantity_sold).toFixed(3)}} vendidos · {{money(p.revenue)}}</small></div><p v-if="!topProducts.length" class="muted">Aún no hay datos suficientes.</p></section>
       </aside>
     </div>
