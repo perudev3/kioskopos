@@ -1,0 +1,140 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import api from '../lib/axios'
+import Swal from 'sweetalert2'
+
+const tabs = [
+  { id: 'purchases', label: 'Compras' }, { id: 'suppliers', label: 'Proveedores' },
+  { id: 'customers', label: 'Clientes' }, { id: 'inventory', label: 'Movimientos' },
+  { id: 'cash', label: 'Caja' }, { id: 'reports', label: 'Reportes' }
+]
+const active = ref('purchases')
+const loading = ref(false)
+const suppliers = ref([]), customers = ref([]), purchases = ref([]), movements = ref([])
+const cash = ref(null), cashMovements = ref([]), report = ref(null)
+const products = ref([])
+const supplierForm = ref({ name: '', phone: '', document: '', email: '' })
+const customerForm = ref({ name: '', phone: '', document: '', credit_limit: 0 })
+const purchaseForm = ref({ supplier_id: '', document_number: '', payment_status: 'paid', items: [{ product_id: '', quantity: 1, unit_cost: 0 }] })
+const adjustForm = ref({ product_id: '', direction: 'in', quantity: 1, notes: '' })
+const cashForm = ref({ opening_amount: 0, amount: '', type: 'income', concept: '' })
+const money = value => 'S/ ' + Number(value || 0).toFixed(2)
+const selectedProduct = computed(() => products.value.find(p => String(p.id) === String(adjustForm.value.product_id)))
+const purchaseTotal = computed(() => purchaseForm.value.items.reduce((s, i) => s + Number(i.quantity || 0) * Number(i.unit_cost || 0), 0))
+const errorMessage = e => e?.response?.data?.message || e?.message || 'No se pudo completar la operación.'
+
+async function loadAll() {
+  loading.value = true
+  try {
+    const [s,c,p,pr,m,ca,r] = await Promise.all([
+      api.get('/suppliers'), api.get('/customers'), api.get('/purchases'),
+      api.get('/products'), api.get('/inventory/movements'), api.get('/cash/current'),
+      api.get('/reports/summary')
+    ])
+    suppliers.value=s.data; customers.value=c.data; purchases.value=p.data
+    products.value=pr.data; movements.value=m.data; cash.value=ca.data.cash_register
+    cashMovements.value=ca.data.movements || []; report.value=r.data
+  } catch(e) { Swal.fire('Atención', errorMessage(e), 'warning') }
+  finally { loading.value=false }
+}
+async function saveSupplier() {
+  try { await api.post('/suppliers', supplierForm.value); supplierForm.value={name:'',phone:'',document:'',email:''}; await loadAll(); Swal.fire('Listo','Proveedor registrado.','success') }
+  catch(e) { Swal.fire('Error',errorMessage(e),'error') }
+}
+async function saveCustomer() {
+  try { await api.post('/customers', customerForm.value); customerForm.value={name:'',phone:'',document:'',credit_limit:0}; await loadAll(); Swal.fire('Listo','Cliente registrado.','success') }
+  catch(e) { Swal.fire('Error',errorMessage(e),'error') }
+}
+function addPurchaseLine() { purchaseForm.value.items.push({product_id:'',quantity:1,unit_cost:0}) }
+function removePurchaseLine(index) { if(purchaseForm.value.items.length>1) purchaseForm.value.items.splice(index,1) }
+async function savePurchase() {
+  if(purchaseForm.value.items.some(i=>!i.product_id || Number(i.quantity)<=0)) return Swal.fire('Revisa la compra','Selecciona producto y cantidad en cada línea.','warning')
+  try {
+    await api.post('/purchases', purchaseForm.value)
+    purchaseForm.value={supplier_id:'',document_number:'',payment_status:'paid',items:[{product_id:'',quantity:1,unit_cost:0}]}
+    await loadAll(); Swal.fire('Compra registrada','El stock y el costo promedio fueron actualizados.','success')
+  } catch(e) { Swal.fire('No se pudo registrar',errorMessage(e),'error') }
+}
+async function adjustStock() {
+  if(!adjustForm.value.product_id) return Swal.fire('Selecciona un producto','','warning')
+  try { await api.post('/inventory/products/'+adjustForm.value.product_id+'/adjust',adjustForm.value); adjustForm.value={product_id:'',direction:'in',quantity:1,notes:''}; await loadAll(); Swal.fire('Inventario actualizado','','success') }
+  catch(e) { Swal.fire('Error',errorMessage(e),'error') }
+}
+async function openCash() {
+  try { await api.post('/cash/open',{opening_amount:Number(cashForm.value.opening_amount)}); await loadAll(); Swal.fire('Caja abierta','','success') }
+  catch(e) { Swal.fire('No se pudo abrir',errorMessage(e),'error') }
+}
+async function addCashMovement() {
+  try { await api.post('/cash/movements',{type:cashForm.value.type,amount:Number(cashForm.value.amount),concept:cashForm.value.concept}); cashForm.value.amount=''; cashForm.value.concept=''; await loadAll(); Swal.fire('Movimiento registrado','','success') }
+  catch(e) { Swal.fire('Error',errorMessage(e),'error') }
+}
+async function closeCash() {
+  const {value}=await Swal.fire({title:'Cerrar caja',input:'number',inputLabel:'Efectivo contado al cierre',inputAttributes:{min:0,step:'0.01'},showCancelButton:true,confirmButtonText:'Cerrar caja'})
+  if(value===undefined) return
+  try { await api.post('/cash/close',{closing_amount:Number(value)}); await loadAll(); Swal.fire('Caja cerrada','','success') }
+  catch(e) { Swal.fire('Error',errorMessage(e),'error') }
+}
+async function collectCustomer(customer) {
+  const {value}=await Swal.fire({title:'Registrar abono',text:customer.name,input:'number',inputLabel:'Importe recibido (S/)',inputAttributes:{min:0.01,step:'0.01'},showCancelButton:true})
+  if(value===undefined) return
+  try { await api.post('/customers/'+customer.id+'/payments',{amount:Number(value),payment_method:'cash'}); Swal.fire('Abono registrado','El movimiento quedó guardado en el historial de pagos.','success') }
+  catch(e) { Swal.fire('Error',errorMessage(e),'error') }
+}
+onMounted(loadAll)
+</script>
+
+<template>
+  <section class="hub">
+    <header class="hub-head"><div><p class="eyebrow">GESTIÓN DEL NEGOCIO</p><h2>Centro de operaciones</h2><p>Compras, inventario, clientes, caja y resultados en un solo lugar.</p></div><button class="refresh" @click="loadAll" :disabled="loading">↻ Actualizar</button></header>
+    <div class="metrics" v-if="report">
+      <article><small>Ventas del periodo</small><strong>{{ money(report.sales_total) }}</strong><span>{{ report.sales_count }} operaciones</span></article>
+      <article><small>Compras del periodo</small><strong>{{ money(report.purchases_total) }}</strong><span>Registradas en el sistema</span></article>
+      <article><small>Valor del inventario</small><strong>{{ money(report.inventory_value) }}</strong><span>Según costo promedio</span></article>
+      <article><small>Stock bajo</small><strong>{{ report.low_stock }}</strong><span>Productos bajo mínimo</span></article>
+    </div>
+    <nav class="tabs"><button v-for="tab in tabs" :key="tab.id" :class="{active:active===tab.id}" @click="active=tab.id">{{ tab.label }}</button></nav>
+
+    <div v-if="active==='purchases'" class="panel">
+      <div class="panel-title"><div><h3>Registrar compra</h3><p>Recibe mercadería y actualiza el costo promedio y el stock.</p></div></div>
+      <div class="form-grid"><label>Proveedor<select v-model="purchaseForm.supplier_id"><option value="">Sin proveedor</option><option v-for="s in suppliers" :key="s.id" :value="s.id">{{s.name}}</option></select></label><label>Documento / comprobante<input v-model="purchaseForm.document_number" placeholder="Factura, boleta..."></label><label>Estado de pago<select v-model="purchaseForm.payment_status"><option value="paid">Pagada</option><option value="pending">Pendiente</option><option value="partial">Parcial</option></select></label></div>
+      <div class="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Costo unitario</th><th>Subtotal</th><th></th></tr></thead><tbody><tr v-for="(line,i) in purchaseForm.items" :key="i"><td><select v-model="line.product_id"><option value="">Seleccionar</option><option v-for="p in products" :key="p.id" :value="p.id">{{p.name}} ({{p.unit_type==='WEIGHT'?'kg':'und'}})</option></select></td><td><input type="number" min="0.001" step="0.001" v-model.number="line.quantity"></td><td><input type="number" min="0" step="0.01" v-model.number="line.unit_cost"></td><td>{{money(line.quantity*line.unit_cost)}}</td><td><button class="remove" @click="removePurchaseLine(i)">×</button></td></tr></tbody></table></div>
+      <div class="actions"><button class="secondary" @click="addPurchaseLine">+ Agregar producto</button><strong>Total: {{money(purchaseTotal)}}</strong><button class="primary" @click="savePurchase">Guardar compra</button></div>
+      <h3 class="subheading">Compras recientes</h3><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Documento</th><th>Estado</th><th>Total</th></tr></thead><tbody><tr v-for="p in purchases" :key="p.id"><td>{{new Date(p.purchased_at).toLocaleDateString()}}</td><td>{{p.document_number||'—'}}</td><td>{{p.payment_status}}</td><td>{{money(p.total)}}</td></tr><tr v-if="!purchases.length"><td colspan="4" class="empty">Aún no hay compras registradas.</td></tr></tbody></table></div>
+    </div>
+
+    <div v-else-if="active==='suppliers'" class="panel">
+      <h3>Proveedores</h3><p class="muted">Mantén los datos de tus proveedores y vincúlalos a cada compra.</p>
+      <div class="form-grid"><label>Nombre<input v-model="supplierForm.name" placeholder="Nombre o razón social"></label><label>RUC / documento<input v-model="supplierForm.document"></label><label>Teléfono<input v-model="supplierForm.phone"></label><label>Correo<input v-model="supplierForm.email" type="email"></label></div><button class="primary" @click="saveSupplier">Guardar proveedor</button>
+      <div class="table-wrap"><table><thead><tr><th>Proveedor</th><th>Documento</th><th>Teléfono</th><th>Correo</th></tr></thead><tbody><tr v-for="s in suppliers" :key="s.id"><td>{{s.name}}</td><td>{{s.document||'—'}}</td><td>{{s.phone||'—'}}</td><td>{{s.email||'—'}}</td></tr><tr v-if="!suppliers.length"><td colspan="4" class="empty">No hay proveedores.</td></tr></tbody></table></div>
+    </div>
+
+    <div v-else-if="active==='customers'" class="panel">
+      <h3>Clientes y abonos</h3><p class="muted">Registra clientes habituales y conserva sus abonos.</p>
+      <div class="form-grid"><label>Nombre<input v-model="customerForm.name"></label><label>DNI / RUC<input v-model="customerForm.document"></label><label>Teléfono<input v-model="customerForm.phone"></label><label>Límite de crédito (S/)<input type="number" min="0" v-model.number="customerForm.credit_limit"></label></div><button class="primary" @click="saveCustomer">Guardar cliente</button>
+      <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Límite crédito</th><th>Acción</th></tr></thead><tbody><tr v-for="c in customers" :key="c.id"><td>{{c.name}}</td><td>{{c.document||'—'}}</td><td>{{c.phone||'—'}}</td><td>{{money(c.credit_limit)}}</td><td><button class="secondary small" @click="collectCustomer(c)">Registrar abono</button></td></tr><tr v-if="!customers.length"><td colspan="5" class="empty">No hay clientes.</td></tr></tbody></table></div>
+    </div>
+
+    <div v-else-if="active==='inventory'" class="panel">
+      <h3>Movimientos de inventario</h3><p class="muted">Cada compra y ajuste queda registrado con su saldo anterior y posterior.</p>
+      <div class="form-grid"><label>Producto<select v-model="adjustForm.product_id"><option value="">Seleccionar</option><option v-for="p in products" :key="p.id" :value="p.id">{{p.name}} · {{p.stock}} {{p.unit_type==='WEIGHT'?'kg':'und'}}</option></select></label><label>Tipo<select v-model="adjustForm.direction"><option value="in">Entrada</option><option value="out">Salida</option></select></label><label>Cantidad<input type="number" min="0.001" step="0.001" v-model.number="adjustForm.quantity"></label><label>Motivo<input v-model="adjustForm.notes" placeholder="Merma, conteo, corrección..."></label></div><button class="primary" @click="adjustStock">Registrar ajuste</button>
+      <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Producto ID</th><th>Movimiento</th><th>Cantidad</th><th>Antes</th><th>Después</th></tr></thead><tbody><tr v-for="m in movements" :key="m.id"><td>{{new Date(m.created_at).toLocaleString()}}</td><td>{{m.product_id}}</td><td>{{m.type}}</td><td>{{m.quantity}}</td><td>{{m.stock_before}}</td><td>{{m.stock_after}}</td></tr><tr v-if="!movements.length"><td colspan="6" class="empty">Sin movimientos.</td></tr></tbody></table></div>
+    </div>
+
+    <div v-else-if="active==='cash'" class="panel">
+      <div class="panel-title"><div><h3>Control de caja</h3><p>Registra apertura, ingresos, gastos y cierre de caja.</p></div><span :class="['status',cash?'open':'closed']">{{cash?'Caja abierta':'Caja cerrada'}}</span></div>
+      <div v-if="!cash" class="form-grid"><label>Monto inicial (S/)<input type="number" min="0" step="0.01" v-model.number="cashForm.opening_amount"></label><div class="align-end"><button class="primary" @click="openCash">Abrir caja</button></div></div>
+      <template v-else><div class="form-grid"><label>Tipo<select v-model="cashForm.type"><option value="income">Ingreso</option><option value="expense">Egreso</option></select></label><label>Importe<input type="number" min="0.01" step="0.01" v-model="cashForm.amount"></label><label>Concepto<input v-model="cashForm.concept"></label><div class="align-end"><button class="primary" @click="addCashMovement">Guardar movimiento</button></div></div><button class="danger" @click="closeCash">Cerrar caja</button></template>
+      <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Importe</th></tr></thead><tbody><tr v-for="m in cashMovements" :key="m.id"><td>{{new Date(m.created_at).toLocaleString()}}</td><td>{{m.type}}</td><td>{{m.concept}}</td><td>{{money(m.amount)}}</td></tr><tr v-if="!cashMovements.length"><td colspan="4" class="empty">Sin movimientos en la caja actual.</td></tr></tbody></table></div>
+    </div>
+
+    <div v-else class="panel">
+      <h3>Resumen del negocio</h3><p class="muted">Indicadores del mes actual. No reemplazan el detalle de ventas ni el cálculo de utilidad histórica.</p>
+      <div class="report-grid"><article><small>Ventas registradas</small><strong>{{money(report?.sales_total)}}</strong></article><article><small>Número de ventas</small><strong>{{report?.sales_count||0}}</strong></article><article><small>Compras registradas</small><strong>{{money(report?.purchases_total)}}</strong></article><article><small>Valor estimado de inventario</small><strong>{{money(report?.inventory_value)}}</strong></article></div>
+    </div>
+    <p v-if="loading" class="loading">Actualizando información…</p>
+  </section>
+</template>
+
+<style scoped>
+.hub{padding:24px;max-width:1500px;margin:auto;color:#172033}.hub-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#0e7490}.hub h2{font-size:26px;margin:3px 0}.hub-head p,.muted,.panel-title p{color:#64748b;font-size:13px}.refresh,.secondary{background:#e8eef5;color:#24364b}.metrics,.report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}.metrics article,.report-grid article{background:#fff;border:1px solid #e5eaf0;border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:5px}.metrics small,.report-grid small{color:#64748b}.metrics strong,.report-grid strong{font-size:22px;color:#0f172a}.metrics span{font-size:11px;color:#94a3b8}.tabs{display:flex;gap:7px;overflow:auto;padding:4px;margin-bottom:14px}.tabs button{white-space:nowrap;background:#e8eef5;color:#475569}.tabs button.active,.primary{background:#087e8b;color:white}.panel{background:#fff;border:1px solid #e4eaf0;border-radius:15px;padding:22px;box-shadow:0 5px 20px #0f172a08}.panel h3{font-size:18px;margin-bottom:5px}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.form-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#475569}.form-grid input,.form-grid select,.table-wrap input,.table-wrap select{width:100%;border:1px solid #dbe3ec;border-radius:8px;padding:10px;background:#fff;color:#1e293b;min-width:90px}.table-wrap{overflow:auto;margin:18px 0}.table-wrap table{width:100%;border-collapse:collapse;min-width:600px}.table-wrap th,.table-wrap td{text-align:left;padding:11px;border-bottom:1px solid #edf1f5;font-size:12px}.table-wrap th{background:#f8fafc;color:#64748b}.actions{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}.actions strong{margin-right:auto}.subheading{margin-top:28px}.remove{background:#fee2e2;color:#b91c1c;padding:7px 11px}.small{font-size:11px;padding:8px}.empty{text-align:center;color:#94a3b8;padding:24px!important}.status{font-size:11px;padding:6px 10px;border-radius:20px}.status.open{background:#dcfce7;color:#166534}.status.closed{background:#f1f5f9;color:#475569}.danger{background:#dc2626;color:white}.align-end{display:flex;align-items:flex-end}.loading{padding:12px;color:#64748b;font-size:12px}@media(max-width:900px){.metrics,.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.hub{padding:14px}.hub-head{align-items:flex-start}.hub h2{font-size:21px}.metrics strong,.report-grid strong{font-size:18px}.form-grid{grid-template-columns:1fr}.panel{padding:14px}.tabs button{font-size:12px;padding:9px 11px}}
+</style>

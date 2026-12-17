@@ -119,6 +119,9 @@ onBeforeUnmount(() => {
         <button @click="go('/products')" class="btn">
           Productos
         </button>
+        <button @click="go('/business')" class="btn">
+          Gestión del negocio
+        </button>
       </div>
 
       <!-- FINANZAS -->

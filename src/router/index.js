@@ -31,6 +31,11 @@ const routes = [
         meta: { title: 'Ventas', requiresAuth: true },
       },
       {
+        path: 'business',
+        component: () => import('../views/BusinessHub.vue'),
+        meta: { title: 'Gestión del negocio', requiresAuth: true },
+      },
+      {
         path: 'products',
         component: () => import('../views/Products.vue'),
         meta: { title: 'Productos', requiresAuth: true },

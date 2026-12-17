@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import api from '../lib/axios'
+import { enqueueSale, getPendingSales, removePendingSale, markPendingSaleError } from '../lib/offlineQueue'
 import Swal from 'sweetalert2'
 import {
   MultiFormatReader,
@@ -27,6 +28,9 @@ const showPayment = ref(false)
 const paymentMethod = ref('cash')
 const user = ref(null)
 const loading = ref(false)
+const pendingSalesCount = ref(0)
+const syncingPendingSales = ref(false)
+const makeIdempotencyKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : 'sale-' + Date.now() + '-' + Math.random().toString(36).slice(2))
 const productFilter = ref('')
 const searchInput = ref('')
 const showProductListFallback = ref(false)
@@ -735,8 +739,41 @@ const loadProducts = async () => {
   }
 }
 
-onMounted(loadProducts)
+const refreshPendingSalesCount = async () => {
+  try { pendingSalesCount.value = (await getPendingSales()).length } catch (e) { console.warn('No se pudo leer la cola local', e) }
+}
+
+const flushPendingSales = async () => {
+  if (!navigator.onLine || syncingPendingSales.value) return
+  syncingPendingSales.value = true
+  try {
+    const pending = await getPendingSales()
+    for (const record of pending) {
+      try {
+        await api.post('/pos/sales', record.payload)
+        await removePendingSale(record.id)
+      } catch (error) {
+        await markPendingSaleError(record.id, error?.response?.data?.message || error?.message || 'No se pudo sincronizar')
+        if (!error.response) break
+      }
+    }
+    await refreshPendingSalesCount()
+    if (pendingSalesCount.value === 0 && pending.length) {
+      await loadProducts()
+      toast('success', 'Ventas pendientes sincronizadas', 2200)
+    }
+  } finally { syncingPendingSales.value = false }
+}
+
+const handleOnline = () => { flushPendingSales() }
+onMounted(async () => {
+  await loadProducts()
+  await refreshPendingSalesCount()
+  window.addEventListener('online', handleOnline)
+  if (navigator.onLine) flushPendingSales()
+})
 onBeforeUnmount(() => {
+  window.removeEventListener('online', handleOnline);
   clearTimeout(searchTimer)
   stopScanner()
 })
@@ -789,6 +826,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
   if (!cart.value.length) return Swal.fire('Carrito vacío', 'Agrega productos', 'warning')
   if (loading.value) return
   loading.value = true
+  let offlinePayload = null
 
   try {
     const itemsPayload = cart.value.map(p => ({
@@ -798,14 +836,17 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
       weight: p.weight || null
     }))
 
-    await api.post('/pos/sales', {
+    const payload = {
       total: total.value,
       payment_method: paymentMethod.value,
       items: itemsPayload,
       customer_name: customer_name || null,
       customer_phone: customer_phone || null,
-      comment: comment || null
-    })
+      comment: comment || null,
+      idempotency_key: makeIdempotencyKey()
+    }
+    offlinePayload = payload
+    await api.post('/pos/sales', payload)
 
     cart.value = []
     showPayment.value = false
@@ -813,11 +854,23 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
     Swal.fire('Venta registrada', '', 'success')
   } catch (err) {
     console.error('ERROR GENERAL:', err)
-    Swal.fire({
-      icon: 'error',
-      title: 'Error al guardar',
-      html: `<p style="text-align:left;font-size:14px"><b>Mensaje:</b><br>${err?.response?.data?.message || err?.message || 'Error desconocido'}</p>`
-    })
+    if (!err.response && paymentMethod.value === 'cash' && offlinePayload) {
+      try {
+        await enqueueSale(offlinePayload)
+        cart.value = []
+        showPayment.value = false
+        await refreshPendingSalesCount()
+        Swal.fire('Venta guardada en este dispositivo', 'Quedó pendiente de sincronización. No se ha confirmado en el servidor y se validará el stock al recuperar Internet.', 'info')
+      } catch (queueError) {
+        Swal.fire('No se pudo guardar', 'El dispositivo no permitió almacenar la venta localmente. No cierres esta pantalla hasta recuperar conexión.', 'error')
+      }
+    } else {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al guardar',
+        html: `<p style="text-align:left;font-size:14px"><b>Mensaje:</b><br>${err?.response?.data?.message || err?.message || 'Error desconocido'}</p>`
+      })
+    }
   } finally {
     loading.value = false
   }
@@ -826,6 +879,10 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
 
 <template>
   <div class="pos-layout">
+    <div v-if="pendingSalesCount" class="offline-pending-banner">
+      <span>{{ pendingSalesCount }} venta(s) guardada(s) en este dispositivo y aún no confirmada(s) por el servidor.</span>
+      <button :disabled="syncingPendingSales" @click="flushPendingSales">{{ syncingPendingSales ? 'Sincronizando…' : 'Reintentar sincronización' }}</button>
+    </div>
     <div class="pos-container">
       <!-- Header Principal -->
       <div class="pos-header">
@@ -1068,6 +1125,10 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
           <button class="btn-confirm-weight btn-empty-create" @click="openQuickCreate('', searchInput.trim())">
             + Registrar
             <template v-if="searchInput.trim()">"{{ searchInput.trim() }}"</template>
+
+<style>
+.offline-pending-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;margin:12px 16px;font-size:13px}.offline-pending-banner button{background:#9a3412;color:#fff;font-size:12px}@media(max-width:600px){.offline-pending-banner{align-items:flex-start;flex-direction:column}}
+</style>
             <template v-else>nuevo producto</template>
           </button>
         </div>
