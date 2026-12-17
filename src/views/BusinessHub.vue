@@ -75,7 +75,7 @@ async function closeCash() {
   catch(e) { Swal.fire('Error',errorMessage(e),'error') }
 }
 async function collectCustomer(customer) {
-  const {value}=await Swal.fire({title:'Registrar abono',text:customer.name,input:'number',inputLabel:'Importe recibido (S/)',inputAttributes:{min:0.01,step:'0.01'},showCancelButton:true})
+  const {value}=await Swal.fire({title:'Registrar abono',text:customer.name+' · Deuda: '+money(customer.balance_due),input:'number',inputLabel:'Importe recibido (S/)',inputAttributes:{min:0.01,step:'0.01'},showCancelButton:true})
   if(value===undefined) return
   try { await api.post('/customers/'+customer.id+'/payments',{amount:Number(value),payment_method:'cash'}); Swal.fire('Abono registrado','El movimiento quedó guardado en el historial de pagos.','success') }
   catch(e) { Swal.fire('Error',errorMessage(e),'error') }
@@ -111,7 +111,7 @@ onMounted(loadAll)
     <div v-else-if="active==='customers'" class="panel">
       <h3>Clientes y abonos</h3><p class="muted">Registra clientes habituales y conserva sus abonos.</p>
       <div class="form-grid"><label>Nombre<input v-model="customerForm.name"></label><label>DNI / RUC<input v-model="customerForm.document"></label><label>Teléfono<input v-model="customerForm.phone"></label><label>Límite de crédito (S/)<input type="number" min="0" v-model.number="customerForm.credit_limit"></label></div><button class="primary" @click="saveCustomer">Guardar cliente</button>
-      <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Límite crédito</th><th>Acción</th></tr></thead><tbody><tr v-for="c in customers" :key="c.id"><td>{{c.name}}</td><td>{{c.document||'—'}}</td><td>{{c.phone||'—'}}</td><td>{{money(c.credit_limit)}}</td><td><button class="secondary small" @click="collectCustomer(c)">Registrar abono</button></td></tr><tr v-if="!customers.length"><td colspan="5" class="empty">No hay clientes.</td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Documento</th><th>Teléfono</th><th>Límite crédito</th><th>Deuda pendiente</th><th>Acción</th></tr></thead><tbody><tr v-for="c in customers" :key="c.id"><td>{{c.name}}</td><td>{{c.document||'—'}}</td><td>{{c.phone||'—'}}</td><td>{{money(c.credit_limit)}}</td><td>{{money(c.balance_due)}}</td><td><button class="secondary small" :disabled="Number(c.balance_due)<=0" @click="collectCustomer(c)">{{Number(c.balance_due)>0?"Registrar abono":"Sin deuda"}}</button></td></tr><tr v-if="!customers.length"><td colspan="6" class="empty">No hay clientes.</td></tr></tbody></table></div>
     </div>
 
     <div v-else-if="active==='inventory'" class="panel">
