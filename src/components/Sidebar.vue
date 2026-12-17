@@ -107,7 +107,7 @@ onBeforeUnmount(() => {
           Ventas
         </button>
 
-        <button @click="go('/paymend-pending')" :class="['btn', route.path === '/paymend-pending' ? 'active' : '']">
+        <button @click="go('/pending-payments')" :class="['btn', route.path === '/pending-payments' ? 'active' : '']">
           Cobros
         </button>
       </div>
