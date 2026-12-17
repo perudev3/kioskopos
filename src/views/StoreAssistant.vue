@@ -9,7 +9,8 @@ const summary = ref(null)
 const recommendations = ref([])
 const lowStock = ref([])
 const expiring = ref([])
-const topProducts = ref([])\nconst reorderSuggestions = ref([])
+const topProducts = ref([])
+const reorderSuggestions = ref([])
 const suggested = ref(['¿Cuánto vendí hoy?','¿Qué productos debo reponer?','¿Cuánto tengo por cobrar?','¿Cuáles son mis productos más vendidos?','¿Cómo va mi ganancia este mes?'])
 const history = ref(null)
 const money = value => 'S/ ' + Number(value || 0).toFixed(2)
@@ -28,7 +29,8 @@ async function ask(value) {
     recommendations.value = data.recommendations || []
     lowStock.value = data.low_stock || []
     expiring.value = data.expiring_batches || []
-    topProducts.value = data.top_products || []\n    reorderSuggestions.value = data.reorder_suggestions || []
+    topProducts.value = data.top_products || []
+    reorderSuggestions.value = data.reorder_suggestions || []
     suggested.value = data.suggested_questions || suggested.value
   } catch (error) {
     messages.value.push({ role: 'assistant', text: error?.response?.data?.message || 'No pude consultar los datos de la tienda. Verifica tu conexión e inténtalo nuevamente.' })
