@@ -55,7 +55,7 @@ onMounted(() => {
 
     <div v-if="summary" class="assistant-metrics">
       <article><small>Ventas de hoy</small><strong>{{money(summary.today_sales)}}</strong><span>{{summary.today_transactions}} operaciones</span></article>
-      <article><small>Ventas del mes</small><strong>{{money(summary.month_sales)}}</strong><span>{{summary.month_transactions}} operaciones</span></article>
+      <article><small>Ventas del mes</small><strong>{{money(summary.month_sales)}}</strong><span>{{summary.month_change_percent===null?'Sin histórico anterior':(summary.month_change_percent>=0?'+':'')+summary.month_change_percent+'% vs. mes anterior'}}</span></article>
       <article><small>Por cobrar</small><strong>{{money(summary.pending_receivables)}}</strong><span>Saldo pendiente</span></article>
       <article><small>Stock crítico</small><strong>{{summary.low_stock_count}}</strong><span>Productos por revisar</span></article>
     </div>
