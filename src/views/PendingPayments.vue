@@ -6,6 +6,7 @@ import SaleDetailModal from '../components/SaleDetailModal.vue'
 
 const sales = ref([])
 const loading = ref(false)
+const loadError = ref('')
 const selectedSale = ref(null)
 const search = ref('')
 
@@ -38,11 +39,13 @@ const totalPending = computed(() => {
 const loadPendingSales = async () => {
   loading.value = true
 
+  loadError.value = ''
   try {
     const response = await api.get('/pending-sales')
-    sales.value = response.data.sales || []
+    sales.value = Array.isArray(response.data.sales) ? response.data.sales : []
   } catch (error) {
     console.error('Error cargando cobros pendientes:', error)
+    loadError.value = error?.response?.data?.message || (error?.response?.status === 404 ? 'La ruta de cobros no está disponible en el servidor. Actualiza la API.' : 'No se pudieron cargar los cobros. Revisa la conexión e inténtalo nuevamente.')
   } finally {
     loading.value = false
   }
@@ -103,7 +106,8 @@ onMounted(loadPendingSales)
         Cargando...
       </div>
 
-      <div v-if="!sales.length && !loading" class="empty">
+      <div v-if="loadError && !loading" class="load-error">{{loadError}}</div>
+      <div v-else-if="!sales.length && !loading" class="empty">
         No hay cobros pendientes 🎉
       </div>
 
@@ -155,20 +159,21 @@ onMounted(loadPendingSales)
 <style scoped>
 .page {
   min-height: 100vh;
-  background: #f4f6f8;
+  background: var(--kiopos-bg, #f3f7fb);
   padding: 24px;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: inherit;
+  color: var(--kiopos-ink, #17324b);
 }
 
 .container {
-  max-width: 760px;
+  max-width: 900px;
   margin: auto;
 }
 
 h2 {
   font-size: 28px;
   font-weight: 800;
-  color: #0f172a;
+  color: var(--kiopos-navy, #0b3c5d);
   margin-bottom: 4px;
 }
 
@@ -195,7 +200,10 @@ h2 {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 14px;
-  box-shadow: 0 10px 25px rgba(0,0,0,.08);
+  box-shadow: 0 5px 20px rgba(11,60,93,.06);
+  border: 1px solid var(--kiopos-border, #e3ebf1);
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .info {
@@ -207,7 +215,7 @@ h2 {
 .total {
   font-size: 20px;
   font-weight: 800;
-  color: #111827;
+  color: var(--kiopos-navy, #0b3c5d);
 }
 
 .customer {
@@ -221,7 +229,7 @@ h2 {
 }
 
 .pay-btn {
-  background: #16a34a;
+  background: var(--kiopos-navy, #0b3c5d);
   color: white;
   border: none;
   padding: 10px 16px;
@@ -233,7 +241,7 @@ h2 {
 }
 
 .pay-btn:hover {
-  background: #15803d;
+  background: var(--kiopos-blue, #1f5f8b);
   transform: translateY(-1px);
 }
 
@@ -250,7 +258,7 @@ h2 {
 }
 
 .receipt-btn:hover {
-  background: #1fa2c1;
+  background: var(--kiopos-sky, #1fa2c1);
   transform: translateY(-1px);
 }
 
@@ -283,7 +291,7 @@ h2 {
 }
 
 .summary span {
-  color: #16a34a;
+  color: var(--kiopos-sky, #1fa2c1);
   font-weight: 800;
   font-size: 18px;
   margin-left: 6px;
@@ -308,4 +316,6 @@ h2 {
 .sales-scroll::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
+.load-error{background:#fff1f0;border:1px solid #f4c7c3;color:#9f2d27;border-radius:12px;padding:14px;margin-bottom:14px;font-size:13px}
+@media(max-width:640px){.page{padding:14px}.card{align-items:stretch;flex-direction:column;padding:14px}.info{width:100%}.pay-btn,.receipt-btn{width:100%}h2{font-size:23px}.summary{font-size:14px}.summary span{font-size:16px}}
 </style>
