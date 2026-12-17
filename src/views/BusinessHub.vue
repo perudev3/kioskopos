@@ -10,6 +10,7 @@ const tabs = [
 ]
 const active = ref('purchases')
 const loading = ref(false)
+const loadErrors = ref([])
 const suppliers = ref([]), customers = ref([]), purchases = ref([]), movements = ref([])
 const cash = ref(null), cashMovements = ref([]), cashExpected = ref(0), report = ref(null)
 const products = ref([])
@@ -25,17 +26,27 @@ const errorMessage = e => e?.response?.data?.message || e?.message || 'No se pud
 
 async function loadAll() {
   loading.value = true
-  try {
-    const [s,c,p,pr,m,ca,r] = await Promise.all([
-      api.get('/suppliers'), api.get('/customers'), api.get('/purchases'),
-      api.get('/products'), api.get('/inventory/movements'), api.get('/cash/current'),
-      api.get('/reports/summary')
-    ])
-    suppliers.value=s.data; customers.value=c.data; purchases.value=p.data
-    products.value=pr.data.products || pr.data; movements.value=m.data; cash.value=ca.data.cash_register
-    cashMovements.value=ca.data.movements || []; cashExpected.value=Number(ca.data.expected_cash || 0); report.value=r.data
-  } catch(e) { Swal.fire('Atención', errorMessage(e), 'warning') }
-  finally { loading.value=false }
+  const requests = await Promise.allSettled([
+    api.get('/suppliers'), api.get('/customers'), api.get('/purchases'),
+    api.get('/products'), api.get('/inventory/movements'), api.get('/cash/current'),
+    api.get('/reports/summary')
+  ])
+  const valueAt = (index, fallback) => requests[index].status === 'fulfilled' ? requests[index].value.data : fallback
+  const listAt = (index) => { const value = valueAt(index, []); return Array.isArray(value) ? value : [] }
+  suppliers.value = listAt(0)
+  customers.value = listAt(1)
+  purchases.value = listAt(2)
+  const productData = valueAt(3, { products: [] })
+  products.value = Array.isArray(productData?.products) ? productData.products : (Array.isArray(productData) ? productData : [])
+  movements.value = listAt(4)
+  const cashData = valueAt(5, { cash_register: null, movements: [], expected_cash: 0 })
+  cash.value = cashData?.cash_register || null
+  cashMovements.value = Array.isArray(cashData?.movements) ? cashData.movements : []
+  cashExpected.value = Number(cashData?.expected_cash || 0)
+  report.value = valueAt(6, null)
+  const names = ['proveedores','clientes','compras','productos','movimientos','caja','reportes']
+  loadErrors.value = requests.map((r,i) => r.status === 'rejected' ? names[i] + ': ' + errorMessage(r.reason) : null).filter(Boolean)
+  loading.value = false
 }
 async function saveSupplier() {
   try { await api.post('/suppliers', supplierForm.value); supplierForm.value={name:'',phone:'',document:'',email:''}; await loadAll(); Swal.fire('Listo','Proveedor registrado.','success') }
@@ -92,7 +103,9 @@ onMounted(loadAll)
       <article><small>Valor del inventario</small><strong>{{ money(report.inventory_value) }}</strong><span>Según costo promedio</span></article>
       <article><small>Stock bajo</small><strong>{{ report.low_stock }}</strong><span>Productos bajo mínimo</span></article>
     </div>
+    <label class="module-tab-select"><span>Sección</span><select v-model="active"><option v-for="tab in tabs" :key="tab.id" :value="tab.id">{{tab.label}}</option></select></label>
     <nav class="tabs"><button v-for="tab in tabs" :key="tab.id" :class="{active:active===tab.id}" @click="active=tab.id">{{ tab.label }}</button></nav>
+    <div v-if="loadErrors.length" class="module-warning"><strong>Algunas consultas no pudieron cargarse:</strong><span v-for="error in loadErrors" :key="error">{{error}}</span></div>
 
     <div v-if="active==='purchases'" class="panel">
       <div class="panel-title"><div><h3>Registrar compra</h3><p>Recibe mercadería y actualiza el costo promedio y el stock.</p></div></div>
@@ -136,5 +149,8 @@ onMounted(loadAll)
 </template>
 
 <style scoped>
-.hub{padding:24px;max-width:1500px;margin:auto;color:#172033}.hub-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#0e7490}.hub h2{font-size:26px;margin:3px 0}.hub-head p,.muted,.panel-title p{color:#64748b;font-size:13px}.refresh,.secondary{background:#e8eef5;color:#24364b}.metrics,.report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}.metrics article,.report-grid article{background:#fff;border:1px solid #e5eaf0;border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:5px}.metrics small,.report-grid small{color:#64748b}.metrics strong,.report-grid strong{font-size:22px;color:#0f172a}.metrics span{font-size:11px;color:#94a3b8}.tabs{display:flex;gap:7px;overflow:auto;padding:4px;margin-bottom:14px}.tabs button{white-space:nowrap;background:#e8eef5;color:#475569}.tabs button.active,.primary{background:#087e8b;color:white}.panel{background:#fff;border:1px solid #e4eaf0;border-radius:15px;padding:22px;box-shadow:0 5px 20px #0f172a08}.panel h3{font-size:18px;margin-bottom:5px}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.form-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#475569}.form-grid input,.form-grid select,.table-wrap input,.table-wrap select{width:100%;border:1px solid #dbe3ec;border-radius:8px;padding:10px;background:#fff;color:#1e293b;min-width:90px}.table-wrap{overflow:auto;margin:18px 0}.table-wrap table{width:100%;border-collapse:collapse;min-width:600px}.table-wrap th,.table-wrap td{text-align:left;padding:11px;border-bottom:1px solid #edf1f5;font-size:12px}.table-wrap th{background:#f8fafc;color:#64748b}.actions{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}.actions strong{margin-right:auto}.subheading{margin-top:28px}.remove{background:#fee2e2;color:#b91c1c;padding:7px 11px}.small{font-size:11px;padding:8px}.empty{text-align:center;color:#94a3b8;padding:24px!important}.cash-expected{background:#e9f8fb;border:1px solid #bce8f0;color:#15516d;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px}.cash-expected strong{font-size:18px;margin-left:8px}.status{font-size:11px;padding:6px 10px;border-radius:20px}.status.open{background:#dcfce7;color:#166534}.status.closed{background:#f1f5f9;color:#475569}.danger{background:#dc2626;color:white}.align-end{display:flex;align-items:flex-end}.loading{padding:12px;color:#64748b;font-size:12px}@media(max-width:900px){.metrics,.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.hub{padding:14px}.hub-head{align-items:flex-start}.hub h2{font-size:21px}.metrics strong,.report-grid strong{font-size:18px}.form-grid{grid-template-columns:1fr}.panel{padding:14px}.tabs button{font-size:12px;padding:9px 11px}}
+.hub{padding:24px;max-width:1500px;margin:auto;color:var(--kiopos-ink,#17324b);font-family:inherit}.hub-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#0e7490}.hub h2{font-size:26px;margin:3px 0;color:var(--kiopos-navy,#0b3c5d)}.hub-head p,.muted,.panel-title p{color:#64748b;font-size:13px}.refresh,.secondary{background:#e8eef5;color:#24364b}.metrics,.report-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}.metrics article,.report-grid article{background:#fff;border:1px solid #e5eaf0;border-radius:13px;padding:16px;display:flex;flex-direction:column;gap:5px}.metrics small,.report-grid small{color:#64748b}.metrics strong,.report-grid strong{font-size:22px;color:#0f172a}.metrics span{font-size:11px;color:#94a3b8}.tabs{display:flex;gap:7px;flex-wrap:wrap;padding:4px;margin-bottom:14px}.tabs button{white-space:nowrap;background:#e8eef5;color:#475569;border:1px solid #dce7ee}.tabs button.active,.primary{background:var(--kiopos-navy,#0b3c5d);color:white}.panel{font-family:inherit;background:#fff;border:1px solid #e4eaf0;border-radius:15px;padding:22px;box-shadow:0 5px 20px #0f172a08}.panel h3{font-size:18px;margin-bottom:5px}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.form-grid label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#475569}.form-grid input,.form-grid select,.table-wrap input,.table-wrap select{width:100%;border:1px solid #dbe3ec;border-radius:8px;padding:10px;background:#fff;color:#1e293b;min-width:90px}.table-wrap{overflow:auto;margin:18px 0}.table-wrap table{width:100%;border-collapse:collapse;min-width:600px}.table-wrap th,.table-wrap td{text-align:left;padding:11px;border-bottom:1px solid #edf1f5;font-size:12px}.table-wrap th{background:#f8fafc;color:#64748b}.actions{display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-wrap:wrap}.actions strong{margin-right:auto}.subheading{margin-top:28px}.remove{background:#fee2e2;color:#b91c1c;padding:7px 11px}.small{font-size:11px;padding:8px}.empty{text-align:center;color:#94a3b8;padding:24px!important}.cash-expected{background:#e9f8fb;border:1px solid #bce8f0;color:#15516d;border-radius:10px;padding:12px 14px;margin:12px 0;font-size:13px}.cash-expected strong{font-size:18px;margin-left:8px}.status{font-size:11px;padding:6px 10px;border-radius:20px}.status.open{background:#dcfce7;color:#166534}.status.closed{background:#f1f5f9;color:#475569}.danger{background:#dc2626;color:white}.align-end{display:flex;align-items:flex-end}.loading{padding:12px;color:#64748b;font-size:12px}.module-tab-select{display:none;gap:8px;align-items:center;margin:0 0 14px;font-size:12px;font-weight:700;color:#53677a}.module-tab-select select{width:100%;padding:11px 12px;border:1px solid #d9e4ec;border-radius:9px;background:#fff;color:#17324b;font:inherit}
+.module-warning{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;padding:12px 14px;border:1px solid #f3d6a4;background:#fff9ec;color:#8a5a12;border-radius:10px;font-size:12px}
+@media(max-width:900px){.metrics,.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.tabs{display:none}.module-tab-select{display:flex}}
+@media(max-width:560px){.hub{padding:14px}.hub-head{align-items:flex-start}.hub h2{font-size:21px}.metrics strong,.report-grid strong{font-size:18px}.form-grid{grid-template-columns:1fr}.panel{padding:14px}.tabs button{font-size:12px;padding:9px 11px}}
 </style>
