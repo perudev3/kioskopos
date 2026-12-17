@@ -125,6 +125,9 @@ onBeforeUnmount(() => {
         <button @click="go('/advanced')" :class="['btn', route.path === '/advanced' ? 'active' : '']">
           Administración avanzada
         </button>
+        <button @click="go('/assistant')" :class="['btn', route.path === '/assistant' ? 'active' : '']">
+          ✦ Asistente inteligente
+        </button>
       </div>
 
       <!-- FINANZAS -->
