@@ -71,12 +71,13 @@ const routes = [
         meta: { title: 'Capital', requiresAuth: true },
       },
       {
-        path: '/paymend-pending',
+        path: 'pending-payments',
+        alias: '/paymend-pending',
         component: () => import('../views/PendingPayments.vue'),
-        meta: { title: 'Pagos Pendientes', requiresAuth: true },
+        meta: { title: 'Pagos pendientes', requiresAuth: true },
       },    
       {
-        path: '/settings',
+        path: 'settings',
         component: () => import('../views/Settings.vue'),
         meta: { title: 'Configuraciones', requiresAuth: true },
       },                 
@@ -93,7 +94,8 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const token = localStorage.getItem('kiopos_token');
   const userStr = localStorage.getItem('kiopos_user');
-  const user = userStr ? JSON.parse(userStr) : null;
+  let user = null;
+  try { user = userStr ? JSON.parse(userStr) : null; } catch (_) { localStorage.removeItem('kiopos_user'); }
 
   const isAuthenticated = !!token;
 
