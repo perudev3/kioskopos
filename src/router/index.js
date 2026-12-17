@@ -31,6 +31,11 @@ const routes = [
         meta: { title: 'Ventas', requiresAuth: true },
       },
       {
+        path: 'advanced',
+        component: () => import('../views/AdvancedHub.vue'),
+        meta: { title: 'Administración avanzada', requiresAuth: true },
+      },
+      {
         path: 'business',
         component: () => import('../views/BusinessHub.vue'),
         meta: { title: 'Gestión del negocio', requiresAuth: true },

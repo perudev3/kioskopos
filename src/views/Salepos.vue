@@ -846,12 +846,13 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
       idempotency_key: makeIdempotencyKey()
     }
     offlinePayload = payload
-    await api.post('/pos/sales', payload)
+    const saleResponse = await api.post('/pos/sales', payload)
 
     cart.value = []
     showPayment.value = false
     await loadProducts()
-    Swal.fire('Venta registrada', '', 'success')
+    const discount = Number(saleResponse?.data?.sale?.discount_total || 0)
+    Swal.fire('Venta registrada', discount > 0 ? 'Promoción aplicada: ahorraste S/ ' + discount.toFixed(2) : '', 'success')
   } catch (err) {
     console.error('ERROR GENERAL:', err)
     if (!err.response && paymentMethod.value === 'cash' && offlinePayload) {

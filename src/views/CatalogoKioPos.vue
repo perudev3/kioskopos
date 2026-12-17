@@ -244,6 +244,11 @@
             </label>
 
             <label class="f-field">
+              <span>Tu teléfono (opcional)</span>
+              <input v-model="customerPhone" type="tel" placeholder="Ej: 987 654 321" autocomplete="tel" />
+            </label>
+
+            <label class="f-field">
               <span>Nota para la bodega (opcional)</span>
               <textarea v-model="orderNote" rows="2" placeholder="Ej: Paso a recoger a las 6 pm / entregar en…"></textarea>
             </label>
@@ -472,6 +477,7 @@ watch(sentinel, (el) => {
 const cart = ref({});
 const showCart = ref(false);
 const customerName = ref('');
+const customerPhone = ref('');
 const orderNote = ref('');
 
 const cartKey = () => `kiopos_catalog_cart_${route.params.storeId}`;
@@ -480,7 +486,7 @@ const saveCart = () => {
   try {
     localStorage.setItem(
       cartKey(),
-      JSON.stringify({ cart: cart.value, name: customerName.value, note: orderNote.value })
+      JSON.stringify({ cart: cart.value, name: customerName.value, phone: customerPhone.value, note: orderNote.value })
     );
   } catch (e) { /* sin almacenamiento disponible */ }
 };
@@ -500,11 +506,12 @@ const restoreCart = () => {
     });
     cart.value = valid;
     customerName.value = saved.name || '';
+    customerPhone.value = saved.phone || '';
     orderNote.value = saved.note || '';
   } catch (e) { /* datos dañados: se ignoran */ }
 };
 
-watch([cart, customerName, orderNote], saveCart, { deep: true });
+watch([cart, customerName, customerPhone, orderNote], saveCart, { deep: true });
 
 const qtyOf = (p) => cart.value[p.id] || 0;
 const stepOf = (p) => (isWeight(p) ? 0.25 : 1);
@@ -716,7 +723,7 @@ const buildOrderMessage = () => {
   return parts.filter(x => x !== null).join('\n');
 };
 
-const sendOrder = () => {
+const sendOrder = async () => {
   if (!cartLines.value.length) return;
 
   if (!customerName.value.trim()) {
@@ -738,6 +745,25 @@ const sendOrder = () => {
     return;
   }
 
+  try {
+    await api.post(`/catalog/${route.params.storeId}/orders`, {
+      customer_name: customerName.value.trim(),
+      customer_phone: customerPhone.value.trim() || null,
+      notes: orderNote.value || null,
+      items: cartLines.value.map(line => ({ product_id: line.p.id, quantity: line.qty }))
+    });
+  } catch (error) {
+    console.error('No se pudo registrar el pedido en KioPOS:', error);
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: 'Pedido no guardado en el sistema',
+      text: 'Puedes enviarlo por WhatsApp, pero no aparecerá en la lista de pedidos de KioPOS.',
+      showCancelButton: true,
+      confirmButtonText: 'Continuar por WhatsApp',
+      cancelButtonText: 'Volver'
+    });
+    if (!result.isConfirmed) return;
+  }
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildOrderMessage())}`;
   const win = window.open(url, '_blank');
   if (!win) window.location.href = url; // si el navegador bloquea la ventana nueva

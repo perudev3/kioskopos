@@ -301,6 +301,7 @@ const name = ref('');
 const price = ref('');
 const sale_price = ref('');
 const stock = ref('');
+const minimum_stock = ref('');
 const unit_type = ref('UNIT');
 const barcode = ref('');
 const originalBarcode = ref(''); // código que tenía el producto al abrir la edición
@@ -384,6 +385,7 @@ const saveProduct = async () => {
   formData.append('price', price.value);
   formData.append('sale_price', sale_price.value);
   formData.append('stock', stock.value);
+  formData.append('minimum_stock', minimum_stock.value || (unit_type.value === 'WEIGHT' ? '0.500' : '5'));
   formData.append('unit_type', unit_type.value);
 
   if (imageFile.value) {
@@ -1250,6 +1252,9 @@ const deleteProduct = async (product) => {
               <input v-model="stock" type="number" :step="unit_type === 'WEIGHT' ? '0.001' : '1'" placeholder="0" required />
             </div>
             <div class="form-group">
+              <label>Stock mínimo para alertas ({{ unit_type === 'WEIGHT' ? 'kg' : 'unidades' }})</label>
+              <input v-model="minimum_stock" type="number" min="0" :step="unit_type === 'WEIGHT' ? '0.001' : '1'" placeholder="Ej. 5" />
+              <small class="hint">Recibirás una alerta al llegar a este nivel.</small>
               <label>Tipo de unidad</label>
               <select v-model="unit_type">
                 <option value="UNIT">Por unidad</option>

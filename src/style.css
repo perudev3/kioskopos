@@ -356,3 +356,38 @@ main {
 .sidebar .logout-btn:hover {
   background-color: var(--color-danger-hover);
 }
+
+
+/* KioPOS UI refinement: mantiene la identidad azul marino y celeste */
+:root {
+  --kiopos-navy: #0b3c5d;
+  --kiopos-blue: #1f5f8b;
+  --kiopos-sky: #1fa2c1;
+  --kiopos-cyan: #29b6e8;
+  --kiopos-bg: #f3f7fb;
+  --kiopos-ink: #17324b;
+  --kiopos-muted: #6b7f91;
+  --kiopos-border: #e3ebf1;
+}
+html { background: var(--kiopos-bg); }
+body {
+  background: var(--kiopos-bg);
+  color: var(--kiopos-ink);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+}
+button { font-weight: 650; }
+input, select, textarea { font: inherit; }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--kiopos-cyan) !important;
+  box-shadow: 0 0 0 3px rgba(41,182,232,.13);
+}
+.layout { background: var(--kiopos-bg); }
+.main-content { background: var(--kiopos-bg); color: var(--kiopos-ink); min-width: 0; }
+.module-body { background: var(--kiopos-bg); }
+.topbar { border-bottom: 1px solid var(--kiopos-border); }
+.view-title { color: var(--kiopos-navy); font-weight: 750; letter-spacing: -.02em; }
+@media (max-width: 640px) {
+  .view-title { font-size: 18px; }
+}

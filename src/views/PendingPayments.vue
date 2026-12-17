@@ -31,7 +31,7 @@ const filteredSales = computed(() => {
 
 const totalPending = computed(() => {
   return filteredSales.value.reduce((sum, sale) => {
-    return sum + (Number(sale.total) || 0)
+    return sum + Math.max(0, (Number(sale.total) || 0) - (Number(sale.amount_paid) || 0))
   }, 0)
 })
 
@@ -48,33 +48,45 @@ const loadPendingSales = async () => {
   }
 }
 
-const collectPayment = async (saleId) => {
+const collectPayment = async (sale) => {
+  const balance = Math.max(0, Number(sale.total) - Number(sale.amount_paid || 0));
+  const { value: form } = await Swal.fire({
+    title: 'Registrar abono',
+    html: `<div style="text-align:left;font-size:14px;margin-bottom:12px">Saldo pendiente: <b>S/ ${balance.toFixed(2)}</b></div>`,
+    input: 'number',
+    inputLabel: 'Importe recibido (S/)',
+    inputValue: balance.toFixed(2),
+    inputAttributes: { min: 0.01, max: balance, step: 0.01 },
+    showCancelButton: true,
+    confirmButtonText: 'Registrar abono',
+    cancelButtonText: 'Cancelar',
+    preConfirm: value => {
+      const amount = Number(value);
+      if (!amount || amount <= 0 || amount > balance + 0.001) {
+        Swal.showValidationMessage('Ingresa un importe válido que no supere el saldo.');
+        return false;
+      }
+      return amount;
+    }
+  });
+  if (form === undefined) return;
   const { value: method } = await Swal.fire({
-    title: 'Cobrar venta',
+    title: 'Método de pago',
     input: 'select',
-    inputOptions: {
-      cash: 'Efectivo',
-      yape: 'Yape',
-      plin: 'Plin'
-    },
+    inputOptions: { cash: 'Efectivo', yape: 'Yape', plin: 'Plin' },
     inputPlaceholder: 'Selecciona método',
     showCancelButton: true,
-    confirmButtonText: 'Confirmar cobro',
+    confirmButtonText: 'Confirmar',
     cancelButtonText: 'Cancelar'
-  })
-
-  if (!method) return
-
+  });
+  if (!method) return;
   try {
-    await api.patch(`/pending-sales/${saleId}/collect`, {
-      payment_method: method
-    })
-
-    Swal.fire('Pago registrado', '', 'success')
-    loadPendingSales()
+    await api.patch(`/pending-sales/${sale.id}/collect`, { payment_method: method, amount: form });
+    Swal.fire('Abono registrado', form + 0.001 >= balance ? 'La deuda quedó cancelada.' : 'El saldo restante se mantiene pendiente.', 'success');
+    await loadPendingSales();
   } catch (error) {
-    console.error('Error al registrar cobro:', error)
-    Swal.fire('Error', 'No se pudo registrar el pago', 'error')
+    console.error('Error al registrar abono:', error);
+    Swal.fire('Error', error?.response?.data?.message || 'No se pudo registrar el abono', 'error');
   }
 }
 
@@ -109,7 +121,8 @@ onMounted(loadPendingSales)
       <div class="sales-scroll">
         <div v-for="sale in filteredSales" :key="sale.id" class="card">
           <div class="info">
-            <div class="total">S/ {{ Number(sale.total).toFixed(2) }}</div>
+            <div class="total">Saldo: S/ {{ Math.max(0, Number(sale.total) - Number(sale.amount_paid || 0)).toFixed(2) }}</div>
+            <div class="customer">Total: S/ {{ Number(sale.total).toFixed(2) }} · Abonado: S/ {{ Number(sale.amount_paid || 0).toFixed(2) }}</div>
             <div class="customer">
               Cliente: {{ sale.customer_name }}
             </div>
@@ -118,7 +131,7 @@ onMounted(loadPendingSales)
             </div>
           </div>
 
-          <button class="pay-btn" @click="collectPayment(sale.id)">
+          <button class="pay-btn" @click="collectPayment(sale)">
             Cobrar
           </button>
           <button

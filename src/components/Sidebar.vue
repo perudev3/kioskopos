@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">DASHBOARD</span>
 
-        <button @click="go('/')" class="btn">
+        <button @click="go('/')" :class="['btn', route.path === '/' ? 'active' : '']">
           Inicio
         </button>
       </div>
@@ -99,15 +99,15 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">VENTAS</span>
 
-        <button @click="go('/pos')" class="btn">
+        <button @click="go('/pos')" :class="['btn', route.path === '/pos' ? 'active' : '']">
           POS
         </button>
 
-        <button @click="go('/sales')" class="btn">
+        <button @click="go('/sales')" :class="['btn', route.path === '/sales' ? 'active' : '']">
           Ventas
         </button>
 
-        <button @click="go('/paymend-pending')" class="btn">
+        <button @click="go('/paymend-pending')" :class="['btn', route.path === '/paymend-pending' ? 'active' : '']">
           Cobros
         </button>
       </div>
@@ -116,11 +116,14 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">INVENTARIO</span>
 
-        <button @click="go('/products')" class="btn">
+        <button @click="go('/products')" :class="['btn', route.path === '/products' ? 'active' : '']">
           Productos
         </button>
-        <button @click="go('/business')" class="btn">
+        <button @click="go('/business')" :class="['btn', route.path === '/business' ? 'active' : '']">
           Gestión del negocio
+        </button>
+        <button @click="go('/advanced')" :class="['btn', route.path === '/advanced' ? 'active' : '']">
+          Administración avanzada
         </button>
       </div>
 
@@ -128,11 +131,11 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">FINANZAS</span>
 
-        <button @click="go('/capital')" class="btn">
+        <button @click="go('/capital')" :class="['btn', route.path === '/capital' ? 'active' : '']">
           Capital
         </button>
 
-        <button @click="go('/egresos')" class="btn">
+        <button @click="go('/egresos')" :class="['btn', route.path === '/egresos' ? 'active' : '']">
           Egresos
         </button>
       </div>
@@ -141,7 +144,7 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">SISTEMA</span>
 
-        <button @click="go('/settings')" class="btn">
+        <button @click="go('/settings')" :class="['btn', route.path === '/settings' ? 'active' : '']">
           Configuración
         </button>
       </div>
@@ -163,7 +166,7 @@ onBeforeUnmount(() => {
       <div v-if="role === 'admin'" class="nav-section">
         <span class="section-title">ADMINISTRACIÓN</span>
 
-        <button @click="go('/users')" class="btn">
+        <button @click="go('/users')" :class="['btn', route.path === '/users' ? 'active' : '']">
           Usuarios
         </button>
       </div>
@@ -316,6 +319,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
+.btn.active { background: rgba(41,182,232,.28); box-shadow: inset 3px 0 #29b6e8; color: #fff; }
 .btn:hover {
   background: rgba(255, 255, 255, 0.18);
   transform: translateX(3px);

@@ -93,7 +93,7 @@ watch(() => route.name, setModuleTitle, { immediate: true });
 .view-title {
   font-size: 20px;
   color: #111827;
-  margin: 60px;
+  margin: 0 0 0 58px;
   font-weight: 600;
 }
 
