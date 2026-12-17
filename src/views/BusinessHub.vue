@@ -16,7 +16,7 @@ const cash = ref(null), cashMovements = ref([]), cashExpected = ref(0), report =
 const products = ref([])
 const supplierForm = ref({ name: '', phone: '', document: '', email: '' })
 const customerForm = ref({ name: '', phone: '', document: '', credit_limit: 0 })
-const purchaseForm = ref({ supplier_id: '', document_number: '', payment_status: 'paid', items: [{ product_id: '', quantity: 1, unit_cost: 0 }] })
+const purchaseForm = ref({ supplier_id: '', document_number: '', payment_status: 'paid', payment_method: 'cash', items: [{ product_id: '', quantity: 1, unit_cost: 0 }] })
 const adjustForm = ref({ product_id: '', direction: 'in', quantity: 1, notes: '' })
 const cashForm = ref({ opening_amount: 0, amount: '', type: 'income', concept: '' })
 const money = value => 'S/ ' + Number(value || 0).toFixed(2)
@@ -62,7 +62,7 @@ async function savePurchase() {
   if(purchaseForm.value.items.some(i=>!i.product_id || Number(i.quantity)<=0)) return Swal.fire('Revisa la compra','Selecciona producto y cantidad en cada línea.','warning')
   try {
     await api.post('/purchases', purchaseForm.value)
-    purchaseForm.value={supplier_id:'',document_number:'',payment_status:'paid',items:[{product_id:'',quantity:1,unit_cost:0}]}
+    purchaseForm.value={supplier_id:'',document_number:'',payment_status:'paid',payment_method:'cash',items:[{product_id:'',quantity:1,unit_cost:0}]}
     await loadAll(); Swal.fire('Compra registrada','El stock y el costo promedio fueron actualizados.','success')
   } catch(e) { Swal.fire('No se pudo registrar',errorMessage(e),'error') }
 }
@@ -88,7 +88,7 @@ async function closeCash() {
 async function collectCustomer(customer) {
   const {value}=await Swal.fire({title:'Registrar abono',text:customer.name+' · Deuda: '+money(customer.balance_due),input:'number',inputLabel:'Importe recibido (S/)',inputAttributes:{min:0.01,step:'0.01'},showCancelButton:true})
   if(value===undefined) return
-  try { await api.post('/customers/'+customer.id+'/payments',{amount:Number(value),payment_method:'cash'}); Swal.fire('Abono registrado','El movimiento quedó guardado en el historial de pagos.','success') }
+  try { await api.post('/customers/'+customer.id+'/payments',{amount:Number(value),payment_method:'cash'}); await loadAll(); Swal.fire('Abono registrado','La deuda del cliente y los movimientos de caja fueron actualizados.','success') }
   catch(e) { Swal.fire('Error',errorMessage(e),'error') }
 }
 onMounted(loadAll)
@@ -102,6 +102,8 @@ onMounted(loadAll)
       <article><small>Compras del periodo</small><strong>{{ money(report.purchases_total) }}</strong><span>Registradas en el sistema</span></article>
       <article><small>Valor del inventario</small><strong>{{ money(report.inventory_value) }}</strong><span>Según costo promedio</span></article>
       <article><small>Stock bajo</small><strong>{{ report.low_stock }}</strong><span>Productos bajo mínimo</span></article>
+      <article><small>Egresos del periodo</small><strong>{{ money(report.expenses_total) }}</strong><span>Compartidos con el módulo Egresos</span></article>
+      <article><small>Capital registrado</small><strong>{{ money(report.capital_total) }}</strong><span>Movimientos del módulo Capital</span></article>
     </div>
     <label class="module-tab-select"><span>Sección</span><select v-model="active"><option v-for="tab in tabs" :key="tab.id" :value="tab.id">{{tab.label}}</option></select></label>
     <nav class="tabs"><button v-for="tab in tabs" :key="tab.id" :class="{active:active===tab.id}" @click="active=tab.id">{{ tab.label }}</button></nav>
@@ -109,7 +111,7 @@ onMounted(loadAll)
 
     <div v-if="active==='purchases'" class="panel">
       <div class="panel-title"><div><h3>Registrar compra</h3><p>Recibe mercadería y actualiza el costo promedio y el stock.</p></div></div>
-      <div class="form-grid"><label>Proveedor<select v-model="purchaseForm.supplier_id"><option value="">Sin proveedor</option><option v-for="s in suppliers" :key="s.id" :value="s.id">{{s.name}}</option></select></label><label>Documento / comprobante<input v-model="purchaseForm.document_number" placeholder="Factura, boleta..."></label><label>Estado de pago<select v-model="purchaseForm.payment_status"><option value="paid">Pagada</option><option value="pending">Pendiente</option><option value="partial">Parcial</option></select></label></div>
+      <div class="form-grid"><label>Proveedor<select v-model="purchaseForm.supplier_id"><option value="">Sin proveedor</option><option v-for="s in suppliers" :key="s.id" :value="s.id">{{s.name}}</option></select></label><label>Documento / comprobante<input v-model="purchaseForm.document_number" placeholder="Factura, boleta..."></label><label>Estado de pago<select v-model="purchaseForm.payment_status"><option value="paid">Pagada</option><option value="pending">Pendiente</option><option value="partial">Parcial</option></select></label><label>Medio de pago<select v-model="purchaseForm.payment_method"><option value="cash">Efectivo</option><option value="yape">Yape</option><option value="plin">Plin</option><option value="transfer">Transferencia</option></select></label></div>
       <div class="table-wrap"><table><thead><tr><th>Producto</th><th>Cantidad</th><th>Costo unitario</th><th>Subtotal</th><th></th></tr></thead><tbody><tr v-for="(line,i) in purchaseForm.items" :key="i"><td><select v-model="line.product_id"><option value="">Seleccionar</option><option v-for="p in products" :key="p.id" :value="p.id">{{p.name}} ({{p.unit_type==='WEIGHT'?'kg':'und'}})</option></select></td><td><input type="number" min="0.001" step="0.001" v-model.number="line.quantity"></td><td><input type="number" min="0" step="0.01" v-model.number="line.unit_cost"></td><td>{{money(line.quantity*line.unit_cost)}}</td><td><button class="remove" @click="removePurchaseLine(i)">×</button></td></tr></tbody></table></div>
       <div class="actions"><button class="secondary" @click="addPurchaseLine">+ Agregar producto</button><strong>Total: {{money(purchaseTotal)}}</strong><button class="primary" @click="savePurchase">Guardar compra</button></div>
       <h3 class="subheading">Compras recientes</h3><div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Documento</th><th>Estado</th><th>Total</th></tr></thead><tbody><tr v-for="p in purchases" :key="p.id"><td>{{new Date(p.purchased_at).toLocaleDateString()}}</td><td>{{p.document_number||'—'}}</td><td>{{p.payment_status}}</td><td>{{money(p.total)}}</td></tr><tr v-if="!purchases.length"><td colspan="4" class="empty">Aún no hay compras registradas.</td></tr></tbody></table></div>
@@ -142,7 +144,7 @@ onMounted(loadAll)
 
     <div v-else class="panel">
       <h3>Resumen del negocio</h3><p class="muted">Indicadores del mes actual. No reemplazan el detalle de ventas ni el cálculo de utilidad histórica.</p>
-      <div class="report-grid"><article><small>Ventas registradas</small><strong>{{money(report?.sales_total)}}</strong></article><article><small>Número de ventas</small><strong>{{report?.sales_count||0}}</strong></article><article><small>Compras registradas</small><strong>{{money(report?.purchases_total)}}</strong></article><article><small>Valor estimado de inventario</small><strong>{{money(report?.inventory_value)}}</strong></article></div>
+      <div class="report-grid"><article><small>Ventas registradas</small><strong>{{money(report?.sales_total)}}</strong></article><article><small>Número de ventas</small><strong>{{report?.sales_count||0}}</strong></article><article><small>Compras registradas</small><strong>{{money(report?.purchases_total)}}</strong></article><article><small>Valor estimado de inventario</small><strong>{{money(report?.inventory_value)}}</strong></article><article><small>Egresos del periodo</small><strong>{{money(report?.expenses_total)}}</strong></article><article><small>Capital registrado</small><strong>{{money(report?.capital_total)}}</strong></article></div>
     </div>
     <p v-if="loading" class="loading">Actualizando información…</p>
   </section>
