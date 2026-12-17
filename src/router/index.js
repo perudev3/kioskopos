@@ -31,6 +31,11 @@ const routes = [
         meta: { title: 'Ventas', requiresAuth: true },
       },
       {
+        path: 'assistant',
+        component: () => import('../views/StoreAssistant.vue'),
+        meta: { title: 'Asistente KioPOS', requiresAuth: true },
+      },
+      {
         path: 'advanced',
         component: () => import('../views/AdvancedHub.vue'),
         meta: { title: 'Administración avanzada', requiresAuth: true },
