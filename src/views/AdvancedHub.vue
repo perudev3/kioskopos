@@ -4,7 +4,7 @@ import api from '../lib/axios'
 import Swal from 'sweetalert2'
 
 const tabs=[{id:'batches',label:'Lotes y vencimientos'},{id:'promotions',label:'Promociones'},{id:'recurring',label:'Gastos recurrentes'},{id:'orders',label:'Pedidos del catálogo'},{id:'locations',label:'Sucursales'},{id:'audit',label:'Actividad'}]
-const active=ref('batches'),loading=ref(false),products=ref([])
+const active=ref('batches'),loading=ref(false),products=ref([]),loadErrors=ref([])
 const batches=ref([]),expiring=ref([]),promotions=ref([]),recurring=ref([]),orders=ref([]),locations=ref([]),logs=ref([])
 const batchForm=ref({product_id:'',batch_number:'',quantity:1,unit_cost:0,expires_at:'',notes:''})
 const promotionForm=ref({name:'',type:'percentage',value:10,product_id:'',minimum_amount:0,starts_at:'',ends_at:'',active:true})
@@ -14,16 +14,25 @@ const money=v=>'S/ '+Number(v||0).toFixed(2)
 const message=e=>e?.response?.data?.message||e?.message||'No se pudo completar la operación.'
 const load=async()=>{
  loading.value=true
- try{
-  const [p,b,x,pr,re,o,l,a]=await Promise.all([
-   api.get('/products'),api.get('/batches'),api.get('/batches/expiring',{params:{days:30}}),
-   api.get('/promotions'),api.get('/recurring-expenses'),api.get('/catalog-orders'),
-   api.get('/business-locations'),api.get('/audit-logs')
-  ])
-  products.value=p.data.products||p.data
-  batches.value=b.data;expiring.value=x.data.batches||[];promotions.value=pr.data
-  recurring.value=re.data;orders.value=o.data;locations.value=l.data;logs.value=a.data
- }catch(e){Swal.fire('No se pudo actualizar',message(e),'warning')}finally{loading.value=false}
+ const requests=await Promise.allSettled([
+  api.get('/products'),api.get('/batches'),api.get('/batches/expiring',{params:{days:30}}),
+  api.get('/promotions'),api.get('/recurring-expenses'),api.get('/catalog-orders'),
+  api.get('/business-locations'),api.get('/audit-logs')
+ ])
+ const dataAt=(index,fallback)=>requests[index].status==='fulfilled'?requests[index].value.data:fallback
+ const productData=dataAt(0,{products:[]})
+ products.value=Array.isArray(productData?.products)?productData.products:(Array.isArray(productData)?productData:[])
+ batches.value=Array.isArray(dataAt(1,[]))?dataAt(1,[]):[]
+ const expiringData=dataAt(2,{batches:[]})
+ expiring.value=Array.isArray(expiringData?.batches)?expiringData.batches:[]
+ promotions.value=Array.isArray(dataAt(3,[]))?dataAt(3,[]):[]
+ recurring.value=Array.isArray(dataAt(4,[]))?dataAt(4,[]):[]
+ orders.value=Array.isArray(dataAt(5,[]))?dataAt(5,[]):[]
+ locations.value=Array.isArray(dataAt(6,[]))?dataAt(6,[]):[]
+ logs.value=Array.isArray(dataAt(7,[]))?dataAt(7,[]):[]
+ const names=['productos','lotes','vencimientos','promociones','gastos recurrentes','pedidos','sucursales','actividad']
+ loadErrors.value=requests.map((r,i)=>r.status==='rejected'?names[i]+': '+message(r.reason):null).filter(Boolean)
+ loading.value=false
 }
 const saveBatch=async()=>{
  try{await api.post('/batches',{...batchForm.value,product_id:Number(batchForm.value.product_id),quantity:Number(batchForm.value.quantity),unit_cost:Number(batchForm.value.unit_cost)||0});batchForm.value={product_id:'',batch_number:'',quantity:1,unit_cost:0,expires_at:'',notes:''};await load();Swal.fire('Lote registrado','Se actualizó el stock y quedó guardada la fecha de vencimiento.','success')}
@@ -56,7 +65,9 @@ onMounted(load)
 <section class="advanced-page">
  <header class="advanced-head"><div><span class="kicker">CRECIMIENTO DEL NEGOCIO</span><h1>Administración avanzada</h1><p>Controla vencimientos, ofertas, pedidos y operación de tu tienda desde un solo lugar.</p></div><button class="refresh-btn" :disabled="loading" @click="load">↻ Actualizar</button></header>
  <div class="advanced-kpis"><article><small>Lotes registrados</small><strong>{{batches.length}}</strong></article><article><small>Por vencer en 30 días</small><strong>{{expiring.length}}</strong></article><article><small>Pedidos por atender</small><strong>{{orders.filter(o=>['pending','confirmed','preparing'].includes(o.status)).length}}</strong></article><article><small>Promociones activas</small><strong>{{promotions.filter(p=>Boolean(p.active)).length}}</strong></article></div>
+ <label class="module-tab-select"><span>Sección</span><select v-model="active"><option v-for="t in tabs" :key="t.id" :value="t.id">{{t.label}}</option></select></label>
  <nav class="advanced-tabs"><button v-for="t in tabs" :key="t.id" :class="{active:active===t.id}" @click="active=t.id">{{t.label}}</button></nav>
+ <div v-if="loadErrors.length" class="module-warning"><strong>Algunas consultas no pudieron cargarse:</strong><span v-for="error in loadErrors" :key="error">{{error}}</span></div>
  <div v-if="active==='batches'" class="advanced-panel">
   <div class="panel-heading"><div><h2>Control de lotes y vencimientos</h2><p>Registra lotes para identificar mercadería próxima a vencer y reducir pérdidas.</p></div></div>
   <div class="advanced-form"><label>Producto<select v-model="batchForm.product_id"><option value="">Seleccionar producto</option><option v-for="p in products" :key="p.id" :value="p.id">{{p.name}} · {{p.unit_type==='WEIGHT'?'kg':'und'}}</option></select></label><label>N.º de lote<input v-model="batchForm.batch_number" placeholder="Opcional"></label><label>Cantidad recibida<input type="number" min="0.001" step="0.001" v-model.number="batchForm.quantity"></label><label>Costo unitario<input type="number" min="0" step="0.01" v-model.number="batchForm.unit_cost"></label><label>Fecha de vencimiento<input type="date" v-model="batchForm.expires_at"></label><label>Observación<input v-model="batchForm.notes" placeholder="Marca, proveedor..."></label></div>
@@ -74,5 +85,8 @@ onMounted(load)
 </template>
 
 <style scoped>
-.advanced-page{max-width:1500px;margin:0 auto;padding:26px;color:#172b45}.advanced-head{display:flex;justify-content:space-between;gap:18px;align-items:center;margin-bottom:22px}.kicker{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#168eae}.advanced-head h1{font-size:27px;margin:5px 0;color:#12365b}.advanced-head p,.panel-copy,.panel-heading p{color:#718096;font-size:13px}.refresh-btn,.small-btn{background:#e8f3f8;color:#15516d}.advanced-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.advanced-kpis article{background:#fff;border:1px solid #e3edf2;border-radius:15px;padding:16px;display:flex;flex-direction:column;gap:5px}.advanced-kpis small{color:#718096}.advanced-kpis strong{font-size:25px;color:#12365b}.advanced-tabs{display:flex;gap:7px;overflow-x:auto;padding:4px;margin-bottom:14px}.advanced-tabs button{white-space:nowrap;background:#eaf1f6;color:#496175;font-size:13px}.advanced-tabs button.active,.primary-btn{background:#087f9b;color:#fff}.advanced-panel{background:#fff;border:1px solid #e2ebf0;border-radius:17px;padding:22px;box-shadow:0 8px 28px rgba(17,52,79,.05)}.advanced-panel h2{font-size:19px;color:#12365b;margin-bottom:5px}.advanced-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:20px 0}.advanced-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#53677a}.advanced-form input,.advanced-form select,.status-select{width:100%;min-width:0;padding:10px 11px;border:1px solid #d9e4ec;border-radius:9px;background:#fff;color:#17324b;font:inherit}.advanced-form input:focus,.advanced-form select:focus{outline:0;border-color:#29b6e8;box-shadow:0 0 0 3px rgba(41,182,232,.14)}.advanced-form .check-label{flex-direction:row;align-items:center;align-self:end;padding:10px}.form-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.primary-btn{font-weight:700}.hint{font-size:12px;color:#64748b}.subhead{font-size:15px;margin:26px 0 8px;color:#173b5c}.data-table{overflow:auto;margin:14px 0}.data-table table{width:100%;min-width:680px;border-collapse:collapse}.data-table th,.data-table td{padding:12px 11px;border-bottom:1px solid #edf2f6;text-align:left;font-size:12px}.data-table th{background:#f6fafc;color:#65798b;font-weight:800}.empty-cell{text-align:center!important;color:#93a4b3;padding:26px!important}.pill{display:inline-block;padding:5px 9px;border-radius:30px;background:#eaf1f6;color:#4a6174;font-size:11px;font-weight:700}.pill.expired{background:#fee2e2;color:#b91c1c}.pill.soon{background:#fff2d9;color:#a16207}.pill.active{background:#dcfce7;color:#166534}.pill.inactive{background:#f1f5f9;color:#64748b}.loading-note{padding:12px;color:#64748b;font-size:12px}@media(max-width:900px){.advanced-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.advanced-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.advanced-page{padding:14px}.advanced-head{align-items:flex-start}.advanced-head h1{font-size:22px}.advanced-form{grid-template-columns:1fr}.advanced-panel{padding:14px}.advanced-kpis strong{font-size:21px}}
+.advanced-page{max-width:1500px;margin:0 auto;padding:26px;color:var(--kiopos-ink,#17324b);font-family:inherit}.advanced-head{display:flex;justify-content:space-between;gap:18px;align-items:center;margin-bottom:22px}.kicker{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#168eae}.advanced-head h1{font-size:27px;margin:5px 0;color:var(--kiopos-navy,#0b3c5d)}.advanced-head p,.panel-copy,.panel-heading p{color:#718096;font-size:13px}.refresh-btn,.small-btn{background:#e8f3f8;color:#15516d}.advanced-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}.advanced-kpis article{background:#fff;border:1px solid #e3edf2;border-radius:15px;padding:16px;display:flex;flex-direction:column;gap:5px}.advanced-kpis small{color:#718096}.advanced-kpis strong{font-size:25px;color:#12365b}.advanced-tabs{display:flex;gap:7px;flex-wrap:wrap;padding:4px;margin-bottom:14px}.advanced-tabs button{white-space:nowrap;background:#eaf1f6;color:#496175;font-size:13px;border:1px solid #dce7ee}.advanced-tabs button.active,.primary-btn{background:var(--kiopos-navy,#0b3c5d);color:#fff}.advanced-panel{font-family:inherit;background:#fff;border:1px solid #e2ebf0;border-radius:17px;padding:22px;box-shadow:0 8px 28px rgba(17,52,79,.05)}.advanced-panel h2{font-size:19px;color:#12365b;margin-bottom:5px}.advanced-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:20px 0}.advanced-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;color:#53677a}.advanced-form input,.advanced-form select,.status-select{width:100%;min-width:0;padding:10px 11px;border:1px solid #d9e4ec;border-radius:9px;background:#fff;color:#17324b;font:inherit}.advanced-form input:focus,.advanced-form select:focus{outline:0;border-color:#29b6e8;box-shadow:0 0 0 3px rgba(41,182,232,.14)}.advanced-form .check-label{flex-direction:row;align-items:center;align-self:end;padding:10px}.form-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.primary-btn{font-weight:700}.hint{font-size:12px;color:#64748b}.subhead{font-size:15px;margin:26px 0 8px;color:#173b5c}.data-table{overflow:auto;margin:14px 0}.data-table table{width:100%;min-width:680px;border-collapse:collapse}.data-table th,.data-table td{padding:12px 11px;border-bottom:1px solid #edf2f6;text-align:left;font-size:12px}.data-table th{background:#f6fafc;color:#65798b;font-weight:800}.empty-cell{text-align:center!important;color:#93a4b3;padding:26px!important}.pill{display:inline-block;padding:5px 9px;border-radius:30px;background:#eaf1f6;color:#4a6174;font-size:11px;font-weight:700}.pill.expired{background:#fee2e2;color:#b91c1c}.pill.soon{background:#fff2d9;color:#a16207}.pill.active{background:#dcfce7;color:#166534}.pill.inactive{background:#f1f5f9;color:#64748b}.loading-note{padding:12px;color:#64748b;font-size:12px}.module-tab-select{display:none;gap:8px;align-items:center;margin:0 0 14px;font-size:12px;font-weight:700;color:#53677a}.module-tab-select select{width:100%;padding:11px 12px;border:1px solid #d9e4ec;border-radius:9px;background:#fff;color:#17324b;font:inherit}
+.module-warning{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;padding:12px 14px;border:1px solid #f3d6a4;background:#fff9ec;color:#8a5a12;border-radius:10px;font-size:12px}
+@media(max-width:900px){.advanced-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.advanced-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.advanced-tabs{display:none}.module-tab-select{display:flex}}
+@media(max-width:560px){.advanced-page{padding:14px}.advanced-head{align-items:flex-start}.advanced-head h1{font-size:22px}.advanced-form{grid-template-columns:1fr}.advanced-panel{padding:14px}.advanced-kpis strong{font-size:21px}}
 </style>
