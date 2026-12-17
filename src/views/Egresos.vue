@@ -7,6 +7,7 @@ const egresos = ref([])
 const descripcion = ref('')
 const monto = ref('')
 const categoria = ref('')
+const paymentMethod = ref('cash')
 const loading = ref(false)
 const showEgresoModal = ref(false)
 
@@ -118,12 +119,14 @@ const saveEgreso = async () => {
     await api.post('/egresos', {
       descripcion: descripcion.value,
       monto: montoNum,
-      categoria: categoria.value || null
+      categoria: categoria.value || null,
+      payment_method: paymentMethod.value
     })
 
     descripcion.value = ''
     monto.value = ''
     categoria.value = ''
+    paymentMethod.value = 'cash'
     showEgresoModal.value = false
 
     Swal.fire('Éxito', 'Egreso registrado correctamente', 'success')
@@ -248,6 +251,16 @@ onMounted(loadAllData)
         <datalist id="categorias-list">
           <option v-for="cat in categorias" :key="cat" :value="cat">{{ cat }}</option>
         </datalist>
+      </div>
+
+      <div class="form-group">
+        <label>Medio de pago</label>
+        <select v-model="paymentMethod" class="form-input">
+          <option value="cash">Efectivo</option>
+          <option value="yape">Yape</option>
+          <option value="plin">Plin</option>
+          <option value="transfer">Transferencia</option>
+        </select>
       </div>
 
       <div class="modal-actions">
