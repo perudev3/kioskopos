@@ -57,26 +57,35 @@ const toast = (icon, title, timer = 1200) =>
    con la carpeta public del API en el hosting:
    https://contectservicios-com.us.stackstaging.com/kiopos-api/public/storage/products/xxx.jpg
 ========================= */
-const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public'
+const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public';
 
 const getImageUrl = (value) => {
-  if (!value) return ''
-  const str = String(value).trim()
+  if (!value) return '';
+  const raw = String(value).trim();
+  if (raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
 
-  // Mantener intactas URLs locales temporales o base64
-  if (str.startsWith('blob:') || str.startsWith('data:')) return str
+  let path = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const storageIndex = parsed.pathname.indexOf('/storage/');
+      if (storageIndex === -1) return raw;
+      path = parsed.pathname.slice(storageIndex + 1) + parsed.search + parsed.hash;
+    } catch (_) {
+      return raw;
+    }
+  }
 
-  // 1) Si trae "/storage/", se corta todo lo anterior
-  const idx = str.indexOf('/storage/')
-  if (idx !== -1) return `${STORAGE_BASE}${str.slice(idx)}`
+  const storageMatch = path.match(/(?:^|\/)(storage\/[^?#]+)/);
+  if (storageMatch) return `${STORAGE_BASE}/${storageMatch[1]}`;
 
-  // 2) Si empieza con "storage/" (sin slash inicial)
-  const clean = str.replace(/^\/+/, '')
-  if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`
+  let clean = path.split(/[?#]/, 1)[0].replace(/^\/+/, '');
+  if (clean.startsWith('public/storage/')) clean = clean.slice('public/'.length);
+  if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`;
 
-  // 3) Si solo guarda la ruta relativa (ej: "products/xxx.jpg")
-  return `${STORAGE_BASE}/storage/${clean}`
-}
+  clean = clean.replace(/^products\//, '');
+  return `${STORAGE_BASE}/storage/products/${clean}`;
+};
 
 // Para el carrito: devuelve la URL corregida o null si el producto no tiene imagen
 const cartImageUrl = (value) => (value ? getImageUrl(value) : null)
