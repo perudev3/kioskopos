@@ -372,18 +372,30 @@ const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-ap
 
 const getImageUrl = (value) => {
   if (!value) return '';
-  const str = String(value).trim();
+  const raw = String(value).trim();
+  if (raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
 
-  // 1) Si trae "/storage/", se corta todo lo anterior
-  const idx = str.indexOf('/storage/');
-  if (idx !== -1) return `${STORAGE_BASE}${str.slice(idx)}`;
+  let path = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const storageIndex = parsed.pathname.indexOf('/storage/');
+      if (storageIndex === -1) return raw;
+      path = parsed.pathname.slice(storageIndex + 1) + parsed.search + parsed.hash;
+    } catch (_) {
+      return raw;
+    }
+  }
 
-  // 2) Si empieza con "storage/" (sin slash inicial)
-  const clean = str.replace(/^\/+/, '');
+  const storageMatch = path.match(/(?:^|\/)(storage\/[^?#]+)/);
+  if (storageMatch) return `${STORAGE_BASE}/${storageMatch[1]}`;
+
+  let clean = path.split(/[?#]/, 1)[0].replace(/^\/+/, '');
+  if (clean.startsWith('public/storage/')) clean = clean.slice('public/'.length);
   if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`;
 
-  // 3) Si solo guarda la ruta relativa (ej: "products/xxx.jpg")
-  return `${STORAGE_BASE}/storage/${clean}`;
+  clean = clean.replace(/^products\//, '');
+  return `${STORAGE_BASE}/storage/products/${clean}`;
 };
 
 /* =========================
