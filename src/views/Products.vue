@@ -30,24 +30,32 @@ onBeforeUnmount(() => {
 // Base donde se sirven las imágenes (carpeta public del API)
 const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public';
 
-const resolveImageUrl = (rawUrl) => {
-  if (!rawUrl || typeof rawUrl !== 'string') return null;
+const resolveImageUrl = (value) => {
+  if (!value) return '';
+  const raw = String(value).trim();
+  if (raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
 
-  // Mantener intactas URLs locales temporales o base64
-  if (
-    rawUrl.startsWith('blob:') ||
-    rawUrl.startsWith('data:') ||
-    rawUrl.startsWith('http://localhost') ||
-    rawUrl.startsWith('https://localhost')
-  ) {
-    return rawUrl;
+  let path = raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const parsed = new URL(raw);
+      const storageIndex = parsed.pathname.indexOf('/storage/');
+      if (storageIndex === -1) return raw;
+      path = parsed.pathname.slice(storageIndex + 1) + parsed.search + parsed.hash;
+    } catch (_) {
+      return raw;
+    }
   }
 
-  // Extraer desde "storage/..." (ej. /storage/products/xxx.jpg o https://.../storage/products/xxx.jpg)
-  const match = rawUrl.match(/(?:^|\/)(storage\/.+)$/);
-  const storagePath = match ? match[1] : rawUrl.replace(/^\/+/, '');
+  const storageMatch = path.match(/(?:^|\/)(storage\/[^?#]+)/);
+  if (storageMatch) return `${STORAGE_BASE}/${storageMatch[1]}`;
 
-  return `${STORAGE_BASE}/${storagePath}`;
+  let clean = path.split(/[?#]/, 1)[0].replace(/^\/+/, '');
+  if (clean.startsWith('public/storage/')) clean = clean.slice('public/'.length);
+  if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`;
+
+  clean = clean.replace(/^products\//, '');
+  return `${STORAGE_BASE}/storage/products/${clean}`;
 };
 
 const toast = (icon, title) =>
