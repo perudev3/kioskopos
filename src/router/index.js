@@ -5,6 +5,12 @@ import DashboardLayout from '../layouts/DashboardLayout.vue';
 
 const routes = [
   {
+    path: '/landing',
+    name: 'landing',
+    component: () => import('../views/Landing.vue'),
+    meta: { title: 'KioPOS | Gestiona tu tienda de forma simple' },
+  },
+  {
     path: '/login',
     name: 'login',
     component: Login,
