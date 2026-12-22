@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import Swal from 'sweetalert2'
+import { resolveImageUrl } from '../lib/images'
 
 const props = defineProps({
   cart: Array,
@@ -66,7 +67,7 @@ const cartCount = computed(() => {
       <div v-for="p in cart" :key="p.cart_key || `${p.id}-${p.weight || 'normal'}`" class="cart-item">
         <!-- Imagen del producto -->
         <div class="item-image">
-          <img v-if="p.image_url" :src="p.image_url" :alt="p.name" />
+          <img v-if="p.image_url" :src="resolveImageUrl(p.image_url)" :alt="p.name" />
           <div v-else class="image-placeholder">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
