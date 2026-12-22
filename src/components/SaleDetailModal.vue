@@ -177,7 +177,9 @@ const exportPNG = async () => {
   margin-bottom: 12px;
 }
 
-.payment-breakdown { margin: 6px 0; }\n.pending { color: #b45309; }\n.row {
+.payment-breakdown { margin: 6px 0; }
+.pending { color: #b45309; }
+.row {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
