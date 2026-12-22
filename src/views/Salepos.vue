@@ -854,7 +854,7 @@ const total = computed(() => cart.value.reduce((sum, p) => sum + p.price * p.qua
 /* =========================
    GUARDAR VENTA EN LA API
 ========================= */
-const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
+const saveSale = async ({ customer_name, customer_phone, comment, payments, amount_paid, payment_method } = {}) => {
   if (!cart.value.length) return Swal.fire('Carrito vacío', 'Agrega productos', 'warning')
   if (loading.value) return
   loading.value = true
@@ -870,7 +870,9 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
 
     const payload = {
       total: total.value,
-      payment_method: paymentMethod.value,
+      payment_method: payment_method || paymentMethod.value,
+      payments: Array.isArray(payments) ? payments : undefined,
+      amount_paid: Number.isFinite(Number(amount_paid)) ? Number(amount_paid) : undefined,
       items: itemsPayload,
       customer_name: customer_name || null,
       customer_phone: customer_phone || null,
@@ -1355,7 +1357,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
     <PaymentModal
       v-if="showPayment"
       :total="total"
-      :paymentQR="selectedQR"
+      :paymentQR="paymentQRs"
       v-model:method="paymentMethod"
       :loading="loading"
       @confirm="saveSale($event)"
