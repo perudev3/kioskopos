@@ -15,6 +15,7 @@ import {
 
 import Cart from '../components/Cart.vue'
 import PaymentModal from '../components/PaymentModal.vue'
+import { bestPromotion } from '../lib/promotions'
 
 /* =========================================================
    CONFIGURACIÓN
@@ -284,6 +285,7 @@ const cancelWeightSelection = () => {
    QR DE PAGO
 ========================= */
 const paymentQRs = ref([])
+const promotions = ref([])
 const selectedQR = computed(() => {
   if (paymentMethod.value !== 'yape' && paymentMethod.value !== 'plin') return null
   if (!paymentQRs.value || paymentQRs.value.length === 0) return null
@@ -765,6 +767,7 @@ const loadProducts = async () => {
     const response = await api.get('/pos/data')
     products.value = response.data.products || []
     paymentQRs.value = response.data.paymentQrs || []
+    promotions.value = response.data.promotions || []
   } catch (error) {
     console.error('Error cargando datos del POS:', error)
   }
@@ -849,12 +852,13 @@ const removeFromCart = (cartKey) => { cart.value = cart.value.filter(p => p.cart
 /* =========================
    TOTAL
 ========================= */
-const total = computed(() => cart.value.reduce((sum, p) => sum + p.price * p.quantity, 0))
+const pricing = computed(() => bestPromotion(cart.value, promotions.value))
+const total = computed(() => pricing.value.total)
 
 /* =========================
    GUARDAR VENTA EN LA API
 ========================= */
-const saveSale = async ({ customer_name, customer_phone, comment, payments, amount_paid, payment_method } = {}) => {
+const saveSale = async ({ customer_name, customer_phone, comment, payments, amount_paid, payment_method, change } = {}) => {
   if (!cart.value.length) return Swal.fire('Carrito vacío', 'Agrega productos', 'warning')
   if (loading.value) return
   loading.value = true
@@ -869,7 +873,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
     }))
 
     const payload = {
-      total: total.value,
+      total: Math.max(total.value, 0.01),
       payment_method: payment_method || paymentMethod.value,
       payments: Array.isArray(payments) && payments.length ? payments : undefined,
       amount_paid: Number.isFinite(Number(amount_paid)) ? Number(amount_paid) : undefined,
@@ -885,12 +889,18 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
     cart.value = []
     showPayment.value = false
     await loadProducts()
-    const discount = Number(saleResponse?.data?.sale?.discount_total || 0)
-    Swal.fire('Venta registrada', discount > 0 ? 'Promoción aplicada: ahorraste S/ ' + discount.toFixed(2) : '', 'success')
+    // Aviso que se cierra solo: el vendedor puede seguir con el siguiente cliente
+    const charged = Number(saleResponse?.data?.sale?.total || 0)
+    toast('success', change > 0 ? `Venta registrada · Vuelto S/ ${change.toFixed(2)}` : `Venta registrada · S/ ${charged.toFixed(2)}`, change > 0 ? 6000 : 2200)
   } catch (err) {
     console.error('ERROR GENERAL:', err)
     if (!err.response && paymentMethod.value === 'cash' && offlinePayload) {
       try {
+        // Un pago único por el total no se envía: el servidor lo calcula al sincronizar
+        if (offlinePayload.payments?.length === 1 && Math.abs(offlinePayload.payments[0].amount - total.value) < 0.01) {
+          delete offlinePayload.payments
+          delete offlinePayload.amount_paid
+        }
         await enqueueSale(offlinePayload)
         cart.value = []
         showPayment.value = false
@@ -979,7 +989,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
       </div>
 
       <!-- Cobro siempre a mano en celular -->
-      <button v-if="cart.length" type="button" class="pay-bar" :disabled="loading" @click="showPayment = true">
+      <button v-if="cart.length && !showPayment" type="button" class="pay-bar" :disabled="loading" @click="showPayment = true">
         <span>{{ cart.length }} en el carrito</span>
         <strong>Cobrar S/ {{ total.toFixed(2) }}</strong>
       </button>
@@ -989,6 +999,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
         <Cart
           :cart="cart"
           :total="total"
+          :pricing="pricing"
           :loading="loading"
           @remove="removeFromCart"
           @update-quantity="updateQuantity"
@@ -1354,15 +1365,18 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
     </div>
 
     <!-- Modal Pago -->
+    <Teleport to="body">
     <PaymentModal
       v-if="showPayment"
       :total="total"
+          :pricing="pricing"
       :paymentQR="paymentQRs"
       v-model:method="paymentMethod"
       :loading="loading"
       @confirm="saveSale($event)"
       @close="showPayment = false"
     />
+    </Teleport>
     </Teleport>
   </div>
 </template>

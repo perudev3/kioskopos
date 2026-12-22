@@ -5,6 +5,7 @@ import Swal from 'sweetalert2'
 const props = defineProps({
   cart: Array,
   total: Number,
+  pricing: { type: Object, default: null },
   loading: Boolean
 })
 
@@ -168,7 +169,11 @@ const cartCount = computed(() => {
       <div class="total-section">
         <div class="total-row">
           <span class="total-label">Subtotal</span>
-          <span class="total-value">S/ {{ total.toFixed(2) }}</span>
+          <span class="total-value">S/ {{ (pricing?.subtotal ?? total).toFixed(2) }}</span>
+        </div>
+        <div v-if="pricing?.discount > 0" class="total-row promo-row">
+          <span class="total-label">Promo: {{ pricing.name }}</span>
+          <span class="total-value">− S/ {{ pricing.discount.toFixed(2) }}</span>
         </div>
         <div class="total-row main">
           <span class="total-label">Total a pagar</span>
@@ -540,6 +545,8 @@ const cartCount = computed(() => {
   justify-content: space-between;
   align-items: center;
 }
+
+.promo-row .total-label, .promo-row .total-value { color: #15803d; font-weight: 700; }
 
 .total-row.main {
   padding-top: 12px;
