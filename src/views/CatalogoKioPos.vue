@@ -309,16 +309,14 @@ const storeTagline = ref('Todo lo que necesitas');
 const storePhone = ref('');
 const activeFilter = ref('all');
 
-// El botón de compartir solo se ve si el dueño está logueado Y entró desde
-// dentro de la app. Si la página se abre directo desde un link (cliente),
-// no hay "página anterior" en el historial de Vue Router y el botón se oculta.
-const openedFromLink = !window.history.state?.back;
-
+// Los controles de administración del catálogo se muestran cuando existe
+// una sesión válida del propietario de esta tienda. No dependemos del historial,
+// porque al abrir el catálogo en una pestaña nueva ese estado no existe.
 const isOwner = computed(() => {
-  if (openedFromLink) return false;
   try {
     const token = localStorage.getItem('kiopos_token');
     const user = JSON.parse(localStorage.getItem('kiopos_user') || 'null');
+
     return !!token && !!user && String(user.id) === String(route.params.storeId);
   } catch (e) {
     return false;
