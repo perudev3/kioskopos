@@ -930,6 +930,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
             </svg>
             Escanear
           </button>
+          <!--
           <button class="btn-products" @click="openProductFallback">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="8" y1="6" x2="21" y2="6"></line>
@@ -941,6 +942,7 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
             </svg>
             Productos
           </button>
+          -->
           <button class="btn-products btn-new" @click="openQuickCreate()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <line x1="12" y1="5" x2="12" y2="19"></line>
