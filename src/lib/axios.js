@@ -17,6 +17,17 @@ const api = axios.create({
 
 // Interceptor opcional: Inyectar automáticamente el token de Passport si el usuario está logueado
 api.interceptors.request.use(config => {
+    // FormData debe salir sin Content-Type manual: el navegador/Axios agrega
+    // multipart/form-data con el boundary correcto para que PHP reciba $_FILES.
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+        if (config.headers && typeof config.headers.delete === 'function') {
+            config.headers.delete('Content-Type');
+        } else if (config.headers) {
+            delete config.headers['Content-Type'];
+            delete config.headers['content-type'];
+        }
+    }
+
     const token = localStorage.getItem('kiopos_token');
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
