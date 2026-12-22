@@ -78,46 +78,37 @@ const selectedAccountBalance = computed(() => {
 /* =========================
    MÉTODOS DE PAGO (Conteo y Totales)
 ========================= */
+// Un fiado puede pagarse en partes con distintos medios: se reparte según sus pagos
+const normalizeMethod = (value) => {
+  const method = String(value || '').trim().toLowerCase();
+  return method === 'cash' ? 'efectivo' : method;
+};
+
+const paymentLines = (sale) => {
+  const lines = (sale.payments || []).map(p => ({ method: normalizeMethod(p.payment_method), amount: Number(p.amount || 0) }));
+  const rest = Number(sale.total || 0) - lines.reduce((s, l) => s + l.amount, 0);
+  if (rest > 0.005) lines.push({ method: normalizeMethod(sale.payment_method), amount: rest });
+  return lines;
+};
+
 const salesByPaymentMethod = computed(() => {
-  const counts = {
-    efectivo: 0,
-    yape: 0,
-    plin: 0
-  };
-
+  const counts = { efectivo: 0, yape: 0, plin: 0 };
   sales.value.forEach(sale => {
-    const method = sale.payment_method?.toLowerCase();
-    if (method === 'cash') counts.efectivo += 1;
-    else if (method === 'yape') counts.yape += 1;
-    else if (method === 'plin') counts.plin += 1;
+    new Set(paymentLines(sale).map(l => l.method)).forEach(method => {
+      if (method in counts) counts[method] += 1;
+    });
   });
-
   return counts;
 });
 
 const totalAmountByPaymentMethod = computed(() => {
-  const totals = {
-    efectivo: 0,
-    yape: 0,
-    plin: 0,
-    por_cobrar: 0
-  };
-
+  const totals = { efectivo: 0, yape: 0, plin: 0, por_cobrar: 0 };
   sales.value.forEach(sale => {
-    const method = sale.payment_method?.trim().toLowerCase();
-    const saleTotal = Number(sale.total || 0);
-
-    if (method === 'cash' || method === 'efectivo') totals.efectivo += saleTotal;
-    else if (method === 'yape') totals.yape += saleTotal;
-    else if (method === 'plin') totals.plin += saleTotal;
-    else if (method === 'por_cobrar') totals.por_cobrar += saleTotal;
+    paymentLines(sale).forEach(({ method, amount }) => {
+      if (method in totals) totals[method] += amount;
+    });
   });
-
-  totals.efectivo = Math.round(totals.efectivo * 100) / 100;
-  totals.yape = Math.round(totals.yape * 100) / 100;
-  totals.plin = Math.round(totals.plin * 100) / 100;
-  totals.por_cobrar = Math.round(totals.por_cobrar * 100) / 100;
-
+  Object.keys(totals).forEach(k => { totals[k] = Math.round(totals[k] * 100) / 100; });
   return totals;
 });
 
@@ -204,7 +195,7 @@ const calculateNetProfit = (salesList) => {
     sale.items?.forEach(item => {
       const qty = Number(item.quantity || 0);
       const salePrice = Number(item.price || 0);
-      const basePrice = Number(item.product?.price || 0);
+      const basePrice = Number(item.cost_price) > 0 ? Number(item.cost_price) : Number(item.product?.price || 0);
       // Por peso: price es el importe de la porción y el precio base es por kg
       const costQty = qty * (Number(item.weight) || 1);
       const profit = salePrice * qty - basePrice * costQty;
@@ -285,7 +276,7 @@ const transferProfitToCapital = async () => {
 
   } catch (error) {
     console.error('Error transfiriendo a capital:', error);
-    Swal.fire('Error', 'No se pudo completar la transferencia', 'error');
+    Swal.fire('Error', error.response?.data?.message || 'No se pudo completar la transferencia', 'error');
   }
 };
 

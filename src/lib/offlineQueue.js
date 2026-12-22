@@ -1,3 +1,5 @@
+import { currentUser } from './session';
+
 const DB_NAME = 'kiopos-local';
 const STORE = 'pending_sales';
 
@@ -18,7 +20,8 @@ export async function getPendingSales() {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly');
     const request = tx.objectStore(STORE).getAll();
-    request.onsuccess = () => resolve(request.result || []);
+    // Cada usuario sincroniza solo sus ventas (las antiguas no tienen dueño registrado)
+    request.onsuccess = () => resolve((request.result || []).filter(r => !r.user_id || r.user_id === currentUser()?.id));
     request.onerror = () => reject(request.error);
     tx.oncomplete = () => db.close();
   });
@@ -27,7 +30,7 @@ export async function getPendingSales() {
 export async function enqueueSale(payload) {
   const db = await openDb();
   const id = payload.idempotency_key || (window.crypto?.randomUUID ? window.crypto.randomUUID() : 'sale-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-  const record = { id, payload: { ...payload, idempotency_key: id }, created_at: new Date().toISOString(), last_error: null };
+  const record = { id, user_id: currentUser()?.id ?? null, payload: { ...payload, idempotency_key: id }, created_at: new Date().toISOString(), last_error: null };
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(record);

@@ -1,5 +1,10 @@
 import axios from 'axios';
 
+import { currentUser } from './session';
+
+// La caché sin conexión se separa por usuario
+const cacheKey = url => `kiopos_cache:${currentUser()?.id ?? 'anon'}:${url}`;
+
 const api = axios.create({
     // Cambia esto por la URL local de tu API en Laragon (ej: http://api-kiopos.test/api o http://localhost/api-kiopos/public/api)
     baseURL: import.meta.env.VITE_API_BASE_URL || 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public/api', 
@@ -25,17 +30,23 @@ api.interceptors.request.use(config => {
 api.interceptors.response.use(response => {
     try {
         if (response.config.method === 'get' && ['/products', '/pos/data'].includes(response.config.url)) {
-            localStorage.setItem('kiopos_cache:' + response.config.url, JSON.stringify(response.data));
-            localStorage.setItem('kiopos_cache_time:' + response.config.url, String(Date.now()));
+            localStorage.setItem(cacheKey(response.config.url), JSON.stringify(response.data));
         }
     } catch (_) {}
     return response;
 }, error => {
     const config = error.config || {};
+
+    // Sesión vencida o revocada: limpiar y volver al login (el catálogo público no se toca)
+    if (error.response?.status === 401 && config.url !== '/login' && localStorage.getItem('kiopos_token')) {
+        localStorage.removeItem('kiopos_token');
+        localStorage.removeItem('kiopos_user');
+        if (!window.location.pathname.startsWith('/catalogo-kiopos')) window.location.assign('/login');
+    }
     const isNetworkError = !error.response && config.method === 'get';
     if (isNetworkError && ['/products', '/pos/data'].includes(config.url)) {
         try {
-            const cached = localStorage.getItem('kiopos_cache:' + config.url);
+            const cached = localStorage.getItem(cacheKey(config.url));
             if (cached) return Promise.resolve({ data: JSON.parse(cached), status: 200, statusText: 'Cached', headers: {}, config, offlineCache: true });
         } catch (_) {}
     }

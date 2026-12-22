@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { Document, Packer, Paragraph, ImageRun } from 'docx';
+import { resolveImageUrl } from '../lib/images';
 import api from '../lib/axios';
 import JsBarcode from 'jsbarcode';
 import Swal from 'sweetalert2';
@@ -28,36 +29,6 @@ onBeforeUnmount(() => {
    UTILIDADES
 ========================= */
 // Base donde se sirven las imágenes (carpeta public del API)
-const STORAGE_BASE = 'https://contectservicios-com.us.stackstaging.com/kiopos-api/public';
-
-const resolveImageUrl = (value) => {
-  if (!value) return '';
-  const raw = String(value).trim();
-  if (raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
-
-  let path = raw;
-  if (/^https?:\/\//i.test(raw)) {
-    try {
-      const parsed = new URL(raw);
-      const storageIndex = parsed.pathname.indexOf('/storage/');
-      if (storageIndex === -1) return raw;
-      path = parsed.pathname.slice(storageIndex + 1) + parsed.search + parsed.hash;
-    } catch (_) {
-      return raw;
-    }
-  }
-
-  const storageMatch = path.match(/(?:^|\/)(storage\/[^?#]+)/);
-  if (storageMatch) return `${STORAGE_BASE}/${storageMatch[1]}`;
-
-  let clean = path.split(/[?#]/, 1)[0].replace(/^\/+/, '');
-  if (clean.startsWith('public/storage/')) clean = clean.slice('public/'.length);
-  if (clean.startsWith('storage/')) return `${STORAGE_BASE}/${clean}`;
-
-  clean = clean.replace(/^products\//, '');
-  return `${STORAGE_BASE}/storage/products/${clean}`;
-};
-
 const toast = (icon, title) =>
   Swal.fire({
     toast: true,

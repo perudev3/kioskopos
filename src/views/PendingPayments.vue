@@ -130,6 +130,7 @@ onMounted(loadPendingSales)
             <div class="customer">
               Cliente: {{ sale.customer_name }}
             </div>
+            <div v-if="sale.comment" class="customer">Nota: {{ sale.comment }}</div>
             <div class="date">
               {{ new Date(sale.created_at).toLocaleString() }}
             </div>
