@@ -11,7 +11,7 @@ defineEmits(['add']);
       class="product"
       @click="$emit('add', p)"
     >
-      <img v-if="p.image_url" :src="p.image_url" />
+      <img v-if="p.image_url" :src="resolveImageUrl(p.image_url)" />
       <strong>{{ p.name }}</strong>
       <span>S/ {{ p.price }}</span>
       <small>Stock: {{ p.stock }}</small>
