@@ -81,7 +81,7 @@ const time = sale => sale.created_at ? new Date(sale.created_at).toLocaleTimeStr
 <style scoped>
 .state { padding: 28px; text-align: center; color: #64748b; background: #fff; border-radius: 12px; }
 .sales { width: 100%; border-collapse: collapse; background: #fff; }
-.sales th { text-align: left; padding: 12px 14px; background: #f8fafc; color: #64748b; font-size: 12px; font-weight: 700; border-bottom: 2px solid #e5e7eb; }
+.sales th { position: sticky; top: 0; z-index: 2; text-align: left; padding: 12px 14px; background: #f8fafc; color: #64748b; font-size: 12px; font-weight: 700; border-bottom: 2px solid #e5e7eb; }
 .sales td { padding: 14px; border-bottom: 1px solid #edf1f5; font-size: 14px; vertical-align: middle; }
 .sales th.num, .sales td.num { text-align: right; white-space: nowrap; }
 .c-date { white-space: nowrap; }
