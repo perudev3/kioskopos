@@ -871,7 +871,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
     const payload = {
       total: total.value,
       payment_method: payment_method || paymentMethod.value,
-      payments: Array.isArray(payments) ? payments : undefined,
+      payments: Array.isArray(payments) && payments.length ? payments : undefined,
       amount_paid: Number.isFinite(Number(amount_paid)) ? Number(amount_paid) : undefined,
       items: itemsPayload,
       customer_name: customer_name || null,
