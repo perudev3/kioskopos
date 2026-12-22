@@ -1,6 +1,6 @@
 import api from './axios';
 
-const API_BASE = String(api.defaults.baseURL || '').replace(/\\/$/, '');
+const API_BASE = String(api.defaults.baseURL || '').replace(/\/$/, '');
 
 // Todas las imágenes propias se sirven mediante Laravel; no dependen del symlink public/storage.
 export const resolveImageUrl = (value) => {
@@ -9,7 +9,7 @@ export const resolveImageUrl = (value) => {
   if (raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
 
   let path = raw;
-  if (/^https?:\\/\\//i.test(raw)) {
+  if (/^https?:\/\//i.test(raw)) {
     try {
       const parsed = new URL(raw);
       path = parsed.pathname;
@@ -20,8 +20,8 @@ export const resolveImageUrl = (value) => {
   }
 
   let filename = '';
-  const apiImageMatch = path.match(/\\/api\\/product-images\\/([^/?#]+)/i);
-  const storageMatch = path.match(/\\/storage\\/products\\/([^/?#]+)/i);
+  const apiImageMatch = path.match(/\/api\/product-images\/([^/?#]+)/i);
+  const storageMatch = path.match(/\/storage\/products\/([^/?#]+)/i);
   if (apiImageMatch) filename = apiImageMatch[1];
   else if (storageMatch) filename = storageMatch[1];
   else filename = path.split(/[?#]/, 1)[0].split('/').pop() || '';
