@@ -4,6 +4,18 @@ defineProps({
   loading: Boolean,
 });
 defineEmits(['view', 'cancel']); // ✅ emitimos view y cancel
+const paymentLabel = sale => {
+  const payments = sale.payments || [];
+  if (!payments.length) return sale.payment_method === 'cash' ? 'Efectivo' : (sale.payment_method || '—');
+  const names = { cash: 'Efectivo', efectivo: 'Efectivo', yape: 'Yape', plin: 'Plin', transfer: 'Transferencia' };
+  const details = payments.map(payment =>
+    `${names[String(payment.payment_method || '').toLowerCase()] || payment.payment_method}: S/ ${Number(payment.amount || 0).toFixed(2)}`
+  );
+  const pending = Math.max(0, Number(sale.total || 0) - Number(sale.amount_paid || 0));
+  if (pending > 0.005) details.push(`Pendiente: S/ ${pending.toFixed(2)}`);
+  return details.join(' + ');
+};
+
 </script>
 
 <template>
@@ -24,7 +36,7 @@ defineEmits(['view', 'cancel']); // ✅ emitimos view y cancel
         <tr v-for="s in sales" :key="s.id">
           <td>{{ s.created_at ? new Date(s.created_at).toLocaleString() : 'Sin fecha' }}</td>
           <td class="money">S/ {{ s.total ?? 0 }}</td>
-          <td>{{ s.payment_method === 'cash' ? 'Efectivo' : s.payment_method }}</td>
+          <td>{{ paymentLabel(s) }}</td>
           <td>{{ s.status === 'active' ? 'Activo' : 'Cancelado' }}</td>
           <td style="display:flex; gap:4px;">
             <button @click="$emit('view', s)">Ver</button>
