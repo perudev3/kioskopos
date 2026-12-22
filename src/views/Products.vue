@@ -822,11 +822,29 @@ const editProduct = (product) => {
 /* =========================
    FILTRO
 ========================= */
-const filteredProducts = computed(() =>
-  products.value.filter((p) =>
-    p.name.toLowerCase().includes(filterName.value.toLowerCase())
-  )
-);
+const filteredProducts = computed(() => {
+  const q = filterName.value.trim().toLowerCase();
+  if (!q) return products.value;
+  return products.value.filter(
+    (p) => p.name.toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q)
+  );
+});
+
+/* Con cientos de productos se dibujan por tandas: la siguiente entra al acercarse al final */
+const BATCH = 40;
+const limit = ref(BATCH);
+const listBox = ref(null);
+const visibleProducts = computed(() => filteredProducts.value.slice(0, limit.value));
+const onListScroll = (e) => {
+  const el = e.target;
+  if (limit.value < filteredProducts.value.length && el.scrollTop + el.clientHeight >= el.scrollHeight - 600) {
+    limit.value += BATCH;
+  }
+};
+watch(filterName, () => {
+  limit.value = BATCH;
+  if (listBox.value) listBox.value.scrollTop = 0;
+});
 
 const totalProducts = computed(() => products.value.length);
 
@@ -836,7 +854,7 @@ const totalProducts = computed(() => products.value.length);
 const generateBarcodes = async () => {
   await nextTick();
   requestAnimationFrame(() => {
-    filteredProducts.value.forEach((p) => {
+    visibleProducts.value.forEach((p) => {
       if (!p.barcode) return;
 
       const el = document.getElementById(`barcode-${p.id}`);
@@ -857,7 +875,7 @@ const generateBarcodes = async () => {
   });
 };
 
-watch(filteredProducts, () => {
+watch(visibleProducts, () => {
   generateBarcodes();
 });
 
@@ -966,7 +984,7 @@ const deleteProduct = async (product) => {
           <input
             type="text"
             v-model="filterName"
-            placeholder="Buscar productos por nombre..."
+            placeholder="Buscar por nombre o código..."
           />
         </div>
 
@@ -1022,9 +1040,11 @@ const deleteProduct = async (product) => {
         <p>No hay productos registrados</p>
       </div>
 
+      <!-- Listado con scroll propio: el buscador queda siempre a la vista -->
+      <div v-else ref="listBox" class="products-scroll" @scroll.passive="onListScroll">
       <!-- Grid view -->
-      <div v-else-if="viewMode === 'grid'" class="products-grid">
-        <div v-for="p in filteredProducts" :key="p.id" class="product-card">
+      <div v-if="viewMode === 'grid'" class="products-grid">
+        <div v-for="p in visibleProducts" :key="p.id" class="product-card">
           <div class="product-image">
             <img
               v-if="resolveImageUrl(p.image_url)"
@@ -1098,7 +1118,7 @@ const deleteProduct = async (product) => {
 
       <!-- List view -->
       <div v-else class="products-list">
-        <div v-for="p in filteredProducts" :key="p.id" class="product-row">
+        <div v-for="p in visibleProducts" :key="p.id" class="product-row">
           <div class="row-image">
             <img
               v-if="resolveImageUrl(p.image_url)"
@@ -1158,6 +1178,10 @@ const deleteProduct = async (product) => {
             </div>
           </div>
         </div>
+      </div>
+        <p class="list-count">
+          {{ visibleProducts.length }} de {{ filteredProducts.length }} productos
+        </p>
       </div>
     </div>
 
@@ -2467,5 +2491,68 @@ const deleteProduct = async (product) => {
   .modal-body {
     padding: 12px;
   }
+}
+
+/* =========================
+   LISTADO CON SCROLL
+========================= */
+.products-scroll {
+  max-height: calc(100vh - 230px);
+  max-height: calc(100dvh - 230px);
+  min-height: 320px;
+  overflow-y: auto;
+  border: 1px solid #dde5ec;
+  border-radius: 14px;
+  background: #e9eef4;
+  padding: 10px;
+}
+
+.list-count {
+  margin: 10px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  color: #64748b;
+}
+
+@media (max-width: 700px) {
+  .page { padding: 10px; }
+  .page-header { margin-bottom: 8px; gap: 8px; flex-wrap: nowrap; }
+  .header-content h2 { font-size: 20px; margin: 0; }
+  .header-content .subtitle { font-size: 12px; }
+  .header-actions { flex-wrap: nowrap; gap: 6px; }
+  .header-actions button { padding: 9px 10px; }
+  .toolbar { margin-bottom: 8px; gap: 6px; flex-wrap: nowrap; }
+  .search-box { flex: 1; min-width: 0; }
+  .view-toggles { flex-shrink: 0; }
+  .view-btn span { display: none; }
+
+  .products-scroll {
+    max-height: calc(100vh - 215px);
+    max-height: calc(100dvh - 215px);
+    padding: 6px;
+  }
+  .products-list { gap: 6px; }
+
+  /* Fila compacta: foto, datos y botones en una sola línea */
+  .product-row { flex-direction: row; align-items: center; gap: 10px; padding: 8px; }
+  .row-image { width: 46px; height: 46px; flex-shrink: 0; margin: 0; }
+  .row-content { flex-direction: row; align-items: center; flex-wrap: nowrap; width: auto; min-width: 0; gap: 8px; }
+  .row-main { min-width: 0; }
+  .row-title-line { gap: 4px 8px; margin-bottom: 2px; }
+  .row-main h4 { font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+  .row-details { gap: 2px 8px; font-size: 12px; }
+  .row-details .detail-price, .row-details .detail-profit, .barcode-list { display: none; }
+  .row-actions { display: flex; flex-direction: row; width: auto; gap: 6px; flex-wrap: nowrap; }
+  .list-btn { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .list-btn span { display: none; }
+
+  .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .product-image { height: 110px; }
+  .product-body { padding: 10px; }
+  .product-name { font-size: 13px; margin-bottom: 8px; }
+  .product-prices { grid-template-columns: 1fr; gap: 4px; padding: 8px; }
+  .profit-strip, .barcode-box { display: none; }
+  .product-actions { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .action-btn span { display: none; }
 }
 </style>
