@@ -13,6 +13,17 @@ const formatWeight = (kg) => {
   return `${grams} g`
 }
 
+const paymentDetails = (sale) => {
+  const names = { cash: 'Efectivo', efectivo: 'Efectivo', yape: 'Yape', plin: 'Plin', transfer: 'Transferencia' };
+  const rows = (sale.payments || []).map(p => ({
+    method: names[String(p.payment_method || '').toLowerCase()] || p.payment_method,
+    amount: Number(p.amount || 0)
+  }));
+  if (!rows.length && Number(sale.amount_paid || 0) > 0) {
+    rows.push({ method: names[String(sale.payment_method || '').toLowerCase()] || sale.payment_method, amount: Number(sale.amount_paid || 0) });
+  }
+  return rows;
+};
 const items = ref([])
 const receiptRef = ref(null)
 
@@ -59,7 +70,17 @@ const exportPNG = async () => {
           <span>{{ new Date(sale.created_at).toLocaleString() }}</span>
         </div>
 
-        <div class="row">
+        <div class="payment-breakdown" v-if="paymentDetails(sale).length">
+          <div class="row" v-for="(payment, index) in paymentDetails(sale)" :key="index">
+            <span>{{ payment.method }}</span>
+            <strong>S/ {{ payment.amount.toFixed(2) }}</strong>
+          </div>
+          <div class="row pending" v-if="Number(sale.total || 0) - Number(sale.amount_paid || 0) > 0.005">
+            <span>Saldo pendiente</span>
+            <strong>S/ {{ (Number(sale.total || 0) - Number(sale.amount_paid || 0)).toFixed(2) }}</strong>
+          </div>
+        </div>
+        <div class="row" v-else>
           <span>Método</span>
           <span>{{ sale.payment_method === 'cash' || sale.payment_method === 'efectivo' ? 'Efectivo' : sale.payment_method }}</span>
         </div>
@@ -156,7 +177,7 @@ const exportPNG = async () => {
   margin-bottom: 12px;
 }
 
-.row {
+.payment-breakdown { margin: 6px 0; }\n.pending { color: #b45309; }\n.row {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
