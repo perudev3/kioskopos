@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@lucide/vue": "^1.95.0",
     "@supabase/supabase-js": "^2.89.0",
     "@zxing/library": "^0.21.3",
     "axios": "^1.21.0",

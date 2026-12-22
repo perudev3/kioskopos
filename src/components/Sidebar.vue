@@ -3,6 +3,10 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import api from '../lib/axios';
+import {
+  BanknoteArrowDown, BookOpen, HandCoins, Landmark, LayoutDashboard, LogOut, Menu, Package,
+  ReceiptText, Settings, ShoppingBag, ShoppingCart, Sparkles, Tags, Truck, Users
+} from '@lucide/vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -104,52 +108,64 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">VENDER</span>
         <button @click="go('/')" :class="['btn', isActive('/') ? 'active' : '']">
-          🏠 Inicio
+          <LayoutDashboard class="nav-icon" aria-hidden="true" />
+          Inicio
         </button>
         <button @click="go('/pos')" :class="['btn', isActive('/pos') ? 'active' : '']">
-          🛒 Punto de venta
+          <ShoppingCart class="nav-icon" aria-hidden="true" />
+          Punto de venta
         </button>
         <button @click="go('/sales')" :class="['btn', isActive('/sales') ? 'active' : '']">
-          🧾 Ventas
+          <ReceiptText class="nav-icon" aria-hidden="true" />
+          Ventas
         </button>
         <button @click="go('/pending-payments')" :class="['btn', isActive('/pending-payments') ? 'active' : '']">
-          💵 Cobros
+          <HandCoins class="nav-icon" aria-hidden="true" />
+          Cobros
         </button>
         <button @click="go('/advanced?tab=orders')" :class="['btn', isActive('/advanced?tab=orders') ? 'active' : '']">
-          🛍️ Pedidos<span v-if="pendingOrders" class="count">{{ pendingOrders }}</span>
+          <ShoppingBag class="nav-icon" aria-hidden="true" />
+          Pedidos<span v-if="pendingOrders" class="count">{{ pendingOrders }}</span>
         </button>
       </div>
 
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">INVENTARIO</span>
         <button @click="go('/products')" :class="['btn', isActive('/products') ? 'active' : '']">
-          📦 Productos
+          <Package class="nav-icon" aria-hidden="true" />
+          Productos
         </button>
         <button @click="go('/business')" :class="['btn', isActive('/business') ? 'active' : '']">
-          🚚 Compras, clientes y caja
+          <Truck class="nav-icon" aria-hidden="true" />
+          Compras, clientes y caja
         </button>
         <button @click="go('/advanced')" :class="['btn', isActive('/advanced') ? 'active' : '']">
-          🏷️ Lotes y promociones
+          <Tags class="nav-icon" aria-hidden="true" />
+          Lotes y promociones
         </button>
       </div>
 
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">FINANZAS</span>
         <button @click="go('/capital')" :class="['btn', isActive('/capital') ? 'active' : '']">
-          🏦 Capital
+          <Landmark class="nav-icon" aria-hidden="true" />
+          Capital
         </button>
         <button @click="go('/egresos')" :class="['btn', isActive('/egresos') ? 'active' : '']">
-          📉 Egresos
+          <BanknoteArrowDown class="nav-icon" aria-hidden="true" />
+          Egresos
         </button>
       </div>
 
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">SISTEMA</span>
         <button @click="go('/assistant')" :class="['btn', isActive('/assistant') ? 'active' : '']">
-          ✦ Asistente
+          <Sparkles class="nav-icon" aria-hidden="true" />
+          Asistente
         </button>
         <button @click="go('/settings')" :class="['btn', isActive('/settings') ? 'active' : '']">
-          ⚙️ Configuración
+          <Settings class="nav-icon" aria-hidden="true" />
+          Configuración
         </button>
       </div>
 
@@ -162,6 +178,7 @@ onBeforeUnmount(() => {
           :disabled="!userId"
           @click="go(`/catalogo-kiopos/${userId}`)"
         >
+          <BookOpen class="nav-icon" aria-hidden="true" />
           {{ userId ? 'Generar Catálogo' : 'Cargando...' }}
         </button>
       </div>
@@ -171,6 +188,7 @@ onBeforeUnmount(() => {
         <span class="section-title">ADMINISTRACIÓN</span>
 
         <button @click="go('/users')" :class="['btn', route.path === '/users' ? 'active' : '']">
+          <Users class="nav-icon" aria-hidden="true" />
           Usuarios
         </button>
       </div>
@@ -180,7 +198,7 @@ onBeforeUnmount(() => {
     <!-- CERRAR SESIÓN: ZONA FIJA INFERIOR -->
     <div class="sidebar-footer">
       <button class="btn logout" @click="logout">
-        <span>🔒</span>
+        <LogOut class="nav-icon" aria-hidden="true" />
         <span>Cerrar sesión</span>
       </button>
     </div>
@@ -189,18 +207,18 @@ onBeforeUnmount(() => {
 
   <!-- BARRA INFERIOR (solo celular) -->
   <nav v-if="role === 'kiosk'" class="bottom-nav" aria-label="Accesos principales">
-    <button :class="{ on: isActive('/') }" @click="go('/')"><span>🏠</span>Inicio</button>
-    <button :class="{ on: isActive('/pos') }" @click="go('/pos')"><span>🛒</span>Vender</button>
-    <button :class="{ on: isActive('/products') }" @click="go('/products')"><span>📦</span>Productos</button>
-    <button :class="{ on: isActive('/pending-payments') }" @click="go('/pending-payments')"><span>💵</span>Cobros</button>
+    <button :class="{ on: isActive('/') }" @click="go('/')"><LayoutDashboard class="nav-icon" aria-hidden="true" />Inicio</button>
+    <button :class="{ on: isActive('/pos') }" @click="go('/pos')"><ShoppingCart class="nav-icon" aria-hidden="true" />Vender</button>
+    <button :class="{ on: isActive('/products') }" @click="go('/products')"><Package class="nav-icon" aria-hidden="true" />Productos</button>
+    <button :class="{ on: isActive('/pending-payments') }" @click="go('/pending-payments')"><HandCoins class="nav-icon" aria-hidden="true" />Cobros</button>
     <button @click.stop="open = !open">
-      <span>☰</span>Más<i v-if="pendingOrders" class="count">{{ pendingOrders }}</i>
+      <Menu class="nav-icon" aria-hidden="true" />Más<i v-if="pendingOrders" class="count">{{ pendingOrders }}</i>
     </button>
   </nav>
 
   <!-- BOTÓN TOGGLE -->
-  <button class="toggle" @click="open = !open">
-    ☰
+  <button class="toggle" aria-label="Abrir o cerrar el menú" @click="open = !open">
+    <Menu class="nav-icon" aria-hidden="true" />
   </button>
 </template>
 
@@ -419,6 +437,10 @@ onBeforeUnmount(() => {
   }
 }
 
+/* ICONOS */
+.nav-icon { width: 18px; height: 18px; flex-shrink: 0; stroke-width: 2; }
+.toggle .nav-icon { width: 22px; height: 22px; }
+
 /* AVISO Y BARRA INFERIOR */
 .count {
   margin-left: auto;
@@ -463,7 +485,7 @@ onBeforeUnmount(() => {
     padding: 4px 0;
   }
 
-  .bottom-nav button span { font-size: 20px; line-height: 1.2; }
+  .bottom-nav .nav-icon { width: 22px; height: 22px; }
   .bottom-nav button.on { color: #0b3c5d; background: #e0f2fe; border-radius: 10px; }
   .bottom-nav .count { position: absolute; top: 0; right: 14%; }
 }
