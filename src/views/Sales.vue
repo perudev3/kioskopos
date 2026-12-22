@@ -398,6 +398,10 @@ onMounted(loadSales);
           <span class="title">Plin:</span>
           <span class="value">S/ {{ totalAmountByPaymentMethod.plin.toFixed(2) }}</span>
         </div>
+        <div class="summary-item">
+          <span class="title">Por cobrar:</span>
+          <span class="value">S/ {{ totalAmountByPaymentMethod.por_cobrar.toFixed(2) }}</span>
+        </div>
       </div>
     </div>
 
