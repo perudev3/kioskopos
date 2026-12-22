@@ -173,14 +173,17 @@ onBeforeUnmount(() => {
       <div v-if="role == 'kiosk' && plan === 'pro'" class="nav-section">
         <span class="section-title">CATÁLOGO</span>
 
-        <button
+        <a
           class="btn"
-          :disabled="!userId"
-          @click="go(`/catalogo-kiopos/${userId}`)"
+          :href="`/catalogo-kiopos/${userId}`"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-disabled="!userId"
+          @click="open = false"
         >
           <BookOpen class="nav-icon" aria-hidden="true" />
           {{ userId ? 'Generar Catálogo' : 'Cargando...' }}
-        </button>
+        </a>
       </div>
 
       <!-- ADMIN -->
