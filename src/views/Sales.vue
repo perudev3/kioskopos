@@ -160,7 +160,7 @@ const loadSales = async () => {
     const receivableSales = allSales.filter(isPorCobrar);
 
     // ÚNICO CAMBIO: se quitan las ventas por cobrar (tabla y cálculos)
-    sales.value = allSales.filter(sale => !isPorCobrar(sale));
+    sales.value = allSales.filter(sale => !isPorCobrar(sale) || Number(sale.amount_paid || 0) > 0);
 
     summary.value = data.summary || { total_sales_amount: 0, total_count: 0, cash: 0, yape: 0, plin: 0, credit: 0 };
     transferredAmounts.value = data.transferredAmounts || { ganancia_neta: 0, ganancia_venta: 0 };
@@ -169,8 +169,9 @@ const loadSales = async () => {
     totalProfitSale.value = calculateProfitSale(sales.value);
 
     // El resumen del servidor incluye las por cobrar: se les resta su aporte
-    const receivableAmount = receivableSales.reduce((s, sale) => s + Number(sale.total || 0), 0);
-    totalSales.value = Math.max(0, summary.value.total_count - receivableSales.length);
+    const receivableAmount = receivableSales.reduce((s, sale) => s + Math.max(0, Number(sale.total || 0) - Number(sale.amount_paid || 0)), 0);
+    const unpaidSalesCount = receivableSales.filter(sale => Number(sale.amount_paid || 0) <= 0).length;
+    totalSales.value = Math.max(0, summary.value.total_count - unpaidSalesCount);
     totalAmount.value = Math.max(0, Math.round((summary.value.total_sales_amount - receivableAmount) * 100) / 100);
 
   } catch (err) {
