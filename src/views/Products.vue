@@ -295,6 +295,14 @@ const barcodeInput = ref(null);
 const priceInput = ref(null);
 
 const products = ref([]);
+const brokenProductImages = ref(new Set());
+const getProductImage = (product) => {
+  if (!product?.image_url || brokenProductImages.value.has(product.id)) return '';
+  return resolveImageUrl(product.image_url);
+};
+const markProductImageBroken = (productId) => {
+  brokenProductImages.value = new Set([...brokenProductImages.value, productId]);
+};
 const loadingProducts = ref(false);
 const showModal = ref(false);
 const filterName = ref('');
@@ -380,14 +388,14 @@ const saveProduct = async () => {
   }
 
   try {
-    if (isEditing) {
-      await api.post(`/products/${editingProduct.value.id}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
-    } else {
-      await api.post('/products', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+    // Dejar que Axios/navegador genere el boundary de multipart/form-data.
+    // Fijarlo manualmente puede impedir que PHP reconozca correctamente el archivo.
+    const response = isEditing
+      ? await api.post(`/products/${editingProduct.value.id}`, formData)
+      : await api.post('/products', formData);
+
+    if (imageFile.value && !response.data?.product?.image_url) {
+      throw new Error('La API guardó el producto, pero no confirmó la URL de la imagen. Vuelve a intentarlo.');
     }
 
     closeModal();
@@ -406,7 +414,7 @@ const saveProduct = async () => {
     console.error('Error guardando producto:', error);
     const errors = error.response?.data?.errors;
     const firstError = errors ? Object.values(errors)[0]?.[0] : null;
-    Swal.fire('Error', firstError || error.response?.data?.message || 'No se pudo guardar el producto', 'error');
+    Swal.fire('Error', firstError || error.response?.data?.message || error.message || 'No se pudo guardar el producto', 'error');
   }
 };
 
@@ -891,6 +899,7 @@ const loadProducts = async () => {
   try {
     const response = await api.get('/products');
     products.value = response.data.products || [];
+    brokenProductImages.value = new Set();
     await generateBarcodes();
   } catch (error) {
     console.error('Error cargando productos:', error);
@@ -1047,9 +1056,10 @@ const deleteProduct = async (product) => {
         <div v-for="p in visibleProducts" :key="p.id" class="product-card">
           <div class="product-image">
             <img
-              v-if="resolveImageUrl(p.image_url)"
-              :src="resolveImageUrl(p.image_url)"
+              v-if="getProductImage(p)"
+              :src="getProductImage(p)"
               :alt="p.name"
+              @error="markProductImageBroken(p.id)"
               loading="lazy"
               decoding="async"
             />
@@ -1121,9 +1131,10 @@ const deleteProduct = async (product) => {
         <div v-for="p in visibleProducts" :key="p.id" class="product-row">
           <div class="row-image">
             <img
-              v-if="resolveImageUrl(p.image_url)"
-              :src="resolveImageUrl(p.image_url)"
+              v-if="getProductImage(p)"
+              :src="getProductImage(p)"
               :alt="p.name"
+              @error="markProductImageBroken(p.id)"
               loading="lazy"
               decoding="async"
             />
