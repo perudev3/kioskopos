@@ -1,4 +1,5 @@
 <script setup>
+import { resolveImageUrl } from '../lib/images';
 defineProps({ products: Array });
 defineEmits(['add']);
 </script>
