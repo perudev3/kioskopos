@@ -11,6 +11,18 @@ const role = ref('');
 const plan = ref('');
 const userId = ref(null);
 
+// Aviso de pedidos nuevos del catálogo
+const pendingOrders = ref(0);
+let ordersTimer = null;
+const loadPendingOrders = async () => {
+  if (role.value !== 'kiosk' || document.hidden) return;
+  try {
+    const { data } = await api.get('/catalog-orders');
+    pendingOrders.value = Array.isArray(data) ? data.filter(o => o.status === 'pending').length : 0;
+  } catch (_) { /* sin conexión: se reintenta luego */ }
+};
+const isActive = (path) => route.fullPath === path;
+
 const getUserData = () => {
   try {
     const userStr = localStorage.getItem('kiopos_user');
@@ -64,10 +76,13 @@ watch(route, () => {
 
 onMounted(() => {
   getUserData();
+  loadPendingOrders();
+  ordersTimer = setInterval(loadPendingOrders, 60000);
   document.addEventListener('click', handleClickOutside);
 });
 
 onBeforeUnmount(() => {
+  clearInterval(ordersTimer);
   document.removeEventListener('click', handleClickOutside);
 });
 </script>
@@ -86,69 +101,55 @@ onBeforeUnmount(() => {
     <!-- CONTENIDO DEL MENÚ -->
     <nav class="nav-items">
 
-      <!-- DASHBOARD -->
       <div v-if="role == 'kiosk'" class="nav-section">
-        <span class="section-title">DASHBOARD</span>
-
-        <button @click="go('/')" :class="['btn', route.path === '/' ? 'active' : '']">
-          Inicio
+        <span class="section-title">VENDER</span>
+        <button @click="go('/')" :class="['btn', isActive('/') ? 'active' : '']">
+          🏠 Inicio
+        </button>
+        <button @click="go('/pos')" :class="['btn', isActive('/pos') ? 'active' : '']">
+          🛒 Punto de venta
+        </button>
+        <button @click="go('/sales')" :class="['btn', isActive('/sales') ? 'active' : '']">
+          🧾 Ventas
+        </button>
+        <button @click="go('/pending-payments')" :class="['btn', isActive('/pending-payments') ? 'active' : '']">
+          💵 Cobros
+        </button>
+        <button @click="go('/advanced?tab=orders')" :class="['btn', isActive('/advanced?tab=orders') ? 'active' : '']">
+          🛍️ Pedidos<span v-if="pendingOrders" class="count">{{ pendingOrders }}</span>
         </button>
       </div>
 
-      <!-- VENTAS -->
-      <div v-if="role == 'kiosk'" class="nav-section">
-        <span class="section-title">VENTAS</span>
-
-        <button @click="go('/pos')" :class="['btn', route.path === '/pos' ? 'active' : '']">
-          POS
-        </button>
-
-        <button @click="go('/sales')" :class="['btn', route.path === '/sales' ? 'active' : '']">
-          Ventas
-        </button>
-
-        <button @click="go('/pending-payments')" :class="['btn', route.path === '/pending-payments' ? 'active' : '']">
-          Cobros
-        </button>
-      </div>
-
-      <!-- INVENTARIO -->
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">INVENTARIO</span>
-
-        <button @click="go('/products')" :class="['btn', route.path === '/products' ? 'active' : '']">
-          Productos
+        <button @click="go('/products')" :class="['btn', isActive('/products') ? 'active' : '']">
+          📦 Productos
         </button>
-        <button @click="go('/business')" :class="['btn', route.path === '/business' ? 'active' : '']">
-          Gestión del negocio
+        <button @click="go('/business')" :class="['btn', isActive('/business') ? 'active' : '']">
+          🚚 Compras, clientes y caja
         </button>
-        <button @click="go('/advanced')" :class="['btn', route.path === '/advanced' ? 'active' : '']">
-          Administración avanzada
-        </button>
-        <button @click="go('/assistant')" :class="['btn', route.path === '/assistant' ? 'active' : '']">
-          ✦ Asistente inteligente
+        <button @click="go('/advanced')" :class="['btn', isActive('/advanced') ? 'active' : '']">
+          🏷️ Lotes y promociones
         </button>
       </div>
 
-      <!-- FINANZAS -->
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">FINANZAS</span>
-
-        <button @click="go('/capital')" :class="['btn', route.path === '/capital' ? 'active' : '']">
-          Capital
+        <button @click="go('/capital')" :class="['btn', isActive('/capital') ? 'active' : '']">
+          🏦 Capital
         </button>
-
-        <button @click="go('/egresos')" :class="['btn', route.path === '/egresos' ? 'active' : '']">
-          Egresos
+        <button @click="go('/egresos')" :class="['btn', isActive('/egresos') ? 'active' : '']">
+          📉 Egresos
         </button>
       </div>
 
-      <!-- CONFIGURACIÓN -->
       <div v-if="role == 'kiosk'" class="nav-section">
         <span class="section-title">SISTEMA</span>
-
-        <button @click="go('/settings')" :class="['btn', route.path === '/settings' ? 'active' : '']">
-          Configuración
+        <button @click="go('/assistant')" :class="['btn', isActive('/assistant') ? 'active' : '']">
+          ✦ Asistente
+        </button>
+        <button @click="go('/settings')" :class="['btn', isActive('/settings') ? 'active' : '']">
+          ⚙️ Configuración
         </button>
       </div>
 
@@ -185,6 +186,17 @@ onBeforeUnmount(() => {
     </div>
 
   </aside>
+
+  <!-- BARRA INFERIOR (solo celular) -->
+  <nav v-if="role === 'kiosk'" class="bottom-nav" aria-label="Accesos principales">
+    <button :class="{ on: isActive('/') }" @click="go('/')"><span>🏠</span>Inicio</button>
+    <button :class="{ on: isActive('/pos') }" @click="go('/pos')"><span>🛒</span>Vender</button>
+    <button :class="{ on: isActive('/products') }" @click="go('/products')"><span>📦</span>Productos</button>
+    <button :class="{ on: isActive('/pending-payments') }" @click="go('/pending-payments')"><span>💵</span>Cobros</button>
+    <button @click.stop="open = !open">
+      <span>☰</span>Más<i v-if="pendingOrders" class="count">{{ pendingOrders }}</i>
+    </button>
+  </nav>
 
   <!-- BOTÓN TOGGLE -->
   <button class="toggle" @click="open = !open">
@@ -405,6 +417,55 @@ onBeforeUnmount(() => {
   .logout {
     min-height: 46px;
   }
+}
+
+/* AVISO Y BARRA INFERIOR */
+.count {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  text-align: center;
+}
+
+.bottom-nav { display: none; }
+
+@media (max-width: 768px) {
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 900;
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+  }
+
+  .bottom-nav button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: none;
+    border: none;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 0;
+  }
+
+  .bottom-nav button span { font-size: 20px; line-height: 1.2; }
+  .bottom-nav button.on { color: #0b3c5d; background: #e0f2fe; border-radius: 10px; }
+  .bottom-nav .count { position: absolute; top: 0; right: 14%; }
 }
 
 /* PANTALLAS MUY BAJAS */

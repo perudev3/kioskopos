@@ -1,10 +1,12 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import api from '../lib/axios'
 import Swal from 'sweetalert2'
 
 const tabs=[{id:'batches',label:'Lotes y vencimientos'},{id:'promotions',label:'Promociones'},{id:'recurring',label:'Gastos recurrentes'},{id:'orders',label:'Pedidos del catálogo'},{id:'locations',label:'Sucursales'},{id:'audit',label:'Actividad'}]
-const active=ref('batches'),loading=ref(false),products=ref([]),loadErrors=ref([])
+const route=useRoute()
+const active=ref(route.query.tab||'batches'),loading=ref(false),products=ref([]),loadErrors=ref([])
 const batches=ref([]),expiring=ref([]),promotions=ref([]),recurring=ref([]),orders=ref([]),locations=ref([]),logs=ref([])
 const batchForm=ref({product_id:'',batch_number:'',quantity:1,unit_cost:0,expires_at:'',notes:''})
 const promotionForm=ref({name:'',type:'percentage',value:10,product_id:'',minimum_amount:0,starts_at:'',ends_at:'',active:true})
@@ -58,6 +60,7 @@ const saveLocation=async()=>{
 const formatDate=v=>v?new Date(v).toLocaleDateString('es-PE'):'—'
 const dueClass=d=>{const n=new Date(d+'T00:00:00'),now=new Date();return n<now?'expired':'soon'}
 const selectedProduct=computed(()=>products.value.find(p=>String(p.id)===String(batchForm.value.product_id)))
+watch(()=>route.query.tab,tab=>{active.value=tab||'batches'})
 onMounted(load)
 </script>
 

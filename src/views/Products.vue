@@ -298,7 +298,8 @@ const products = ref([]);
 const loadingProducts = ref(false);
 const showModal = ref(false);
 const filterName = ref('');
-const viewMode = ref('grid');
+// En celular la lista muestra más productos por pantalla
+const viewMode = ref(window.matchMedia('(max-width: 768px)').matches ? 'list' : 'grid');
 const editingProduct = ref(null);
 
 const objectUrl = ref(null);

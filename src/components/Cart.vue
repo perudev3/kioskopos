@@ -654,4 +654,16 @@ const cartCount = computed(() => {
     padding: 16px 20px;
   }
 }
+
+/* Carrito vacío compacto en celular */
+@media (max-width: 768px) {
+  .empty-cart { padding: 14px; }
+  .empty-cart svg { display: none; }
+}
+
+/* En celular cada línea del carrito queda compacta */
+@media (max-width: 640px) {
+  .cart-item { flex-direction: row; padding: 12px; gap: 10px; }
+  .item-image { width: 48px; height: 48px; }
+}
 </style>

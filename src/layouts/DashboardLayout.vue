@@ -104,4 +104,8 @@ watch(() => route.name, setModuleTitle, { immediate: true });
   background: #f3f4f6;
   overflow-y:auto;
 }
+
+@media (max-width: 768px) {
+  .module-body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
 </style>

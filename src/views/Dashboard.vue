@@ -13,6 +13,12 @@
         <h1 class="welcome-title">{{ profile.name }}!</h1>
       </div>
     </div>
+    <!-- HOY -->
+    <div class="dashboard-grid today-grid">
+      <StatCard title="🛒 Ventas hoy" :value="ventasHoy" color="primary" />
+      <StatCard title="💰 Ganancia hoy" :value="'S/ ' + formatMoney(gananciaHoy)" color="success" />
+    </div>
+
     <!-- RESUMEN FINANCIERO PRINCIPAL -->
     <div class="main-stats">
       <div class="main-stat-card danger">
@@ -42,19 +48,19 @@
     <div class="dashboard-grid">
       <StatCard
         title="💸 Total Ventas"
-        :value="formatMoney(totalVentas)"
+        :value="'S/ ' + formatMoney(totalVentas)"
         color="primary"
       />
 
       <StatCard
         title="✨ Ganancia Neta"
-        :value="formatMoney(gananciaNeta)"
+        :value="'S/ ' + formatMoney(gananciaNeta)"
         color="success"
       />
 
       <StatCard
         title="🏦 Capital Registrado"
-        :value="formatMoney(capitalRegistrado)"
+        :value="'S/ ' + formatMoney(capitalRegistrado)"
         color="info"
       />
 
@@ -64,17 +70,6 @@
         color="warning"
       />
 
-      <StatCard
-        title="🛒 Ventas Hoy"
-        :value="ventasHoy"
-        color="primary"
-      />
-
-      <StatCard
-        title="💰 Ganancia Hoy"
-        :value="formatMoney(gananciaHoy)"
-        color="success"
-      />
     </div>
 
     <!-- NOTA INFORMATIVA -->
@@ -1470,4 +1465,6 @@ onMounted(loadDashboard);
     font-size: 13px;
   }
 }
+
+.today-grid { margin-bottom: 16px; }
 </style>

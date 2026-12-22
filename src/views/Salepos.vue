@@ -116,6 +116,56 @@ const filteredProducts = computed(() => {
 })
 
 /* =========================
+   BÚSQUEDA DIRECTA Y FRECUENTES
+   Las veces que se agrega cada producto se cuentan en este dispositivo
+========================= */
+const quickSearch = ref('')
+const usageKey = () => `kiopos_usage:${user.value?.id ?? 'anon'}`
+const usage = ref({})
+
+const loadUsage = () => {
+  try { usage.value = JSON.parse(localStorage.getItem(usageKey()) || '{}') } catch (_) { usage.value = {} }
+}
+
+const registerUse = (id) => {
+  usage.value = { ...usage.value, [id]: (usage.value[id] || 0) + 1 }
+  try { localStorage.setItem(usageKey(), JSON.stringify(usage.value)) } catch (_) {}
+}
+
+const quickList = computed(() => {
+  const q = quickSearch.value.trim().toLowerCase()
+  if (q) {
+    return products.value
+      .filter(p => p.name.toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q))
+      .slice(0, 8)
+  }
+  return [...products.value]
+    .sort((a, b) => (usage.value[b.id] || 0) - (usage.value[a.id] || 0))
+    .slice(0, 6)
+})
+
+const pickQuick = (product) => {
+  quickSearch.value = ''
+  addToCart(product)
+}
+
+// Enter: código exacto (también lector USB con el cursor en el buscador) o único resultado
+const addFromSearch = () => {
+  const text = quickSearch.value.trim()
+  if (!text) return
+  const exact = barcodeMap.value.get(normalizeCode(text))
+  if (exact) return pickQuick(exact)
+  if (quickList.value.length === 1) return pickQuick(quickList.value[0])
+  if (/^\d{8,14}$/.test(text)) createFromSearch()
+}
+
+const createFromSearch = () => {
+  const text = quickSearch.value.trim()
+  quickSearch.value = ''
+  return /^\d+$/.test(text) ? openQuickCreate(text) : openQuickCreate('', text)
+}
+
+/* =========================
    VENTA POR PESO (kg / gramos)
    El peso se guarda siempre en KILOS (0.25, 0.5, 1, 0.35...)
    para que el backend reciba el mismo formato de siempre.
@@ -710,6 +760,7 @@ const loadProducts = async () => {
   try {
     const userStr = localStorage.getItem('kiopos_user')
     user.value = userStr ? JSON.parse(userStr) : null
+    loadUsage()
 
     const response = await api.get('/pos/data')
     products.value = response.data.products || []
@@ -762,6 +813,7 @@ onBeforeUnmount(() => {
    CARRITO
 ========================= */
 const addToCart = (product) => {
+  registerUse(product.id)
   if (product.unit_type === 'WEIGHT') {
     openWeightSelector(product)
     return
@@ -868,7 +920,6 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
       <!-- Header Principal -->
       <div class="pos-header">
         <div class="header-content">
-          <h1>Punto de Venta</h1>
           <p class="subtitle">{{ products.length }} productos disponibles</p>
         </div>
         <div class="header-actions">
@@ -899,6 +950,35 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
           </button>
         </div>
       </div>
+
+      <!-- Búsqueda directa y productos frecuentes -->
+      <div class="quick-area">
+        <input
+          v-model="quickSearch"
+          type="search"
+          class="quick-input"
+          placeholder="Buscar producto o código…"
+          aria-label="Buscar producto o código"
+          enterkeyhint="done"
+          @keydown.enter.prevent="addFromSearch"
+        />
+        <p v-if="quickSearch.trim() && !quickList.length" class="quick-none">
+          No hay resultados.
+          <button type="button" @click="createFromSearch">Registrar producto</button>
+        </p>
+        <div v-else class="quick-grid">
+          <button v-for="p in quickList" :key="p.id" type="button" class="quick-item" @click="pickQuick(p)">
+            <span class="quick-name">{{ p.name }}</span>
+            <span class="quick-price">S/ {{ p.sale_price }}<small v-if="p.unit_type === 'WEIGHT'"> /kg</small></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cobro siempre a mano en celular -->
+      <button v-if="cart.length" type="button" class="pay-bar" :disabled="loading" @click="showPayment = true">
+        <span>{{ cart.length }} en el carrito</span>
+        <strong>Cobrar S/ {{ total.toFixed(2) }}</strong>
+      </button>
 
       <!-- Carrito -->
       <div class="cart-section">
@@ -2425,4 +2505,24 @@ const saveSale = async ({ customer_name, customer_phone, comment } = {}) => {
   color: #0b3c5d;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
+</style>
+
+<style scoped>
+.quick-area { margin-bottom: 16px; }
+.pay-bar { display: none; }
+@media (max-width: 768px) {
+  .pay-bar { display: flex; justify-content: space-between; align-items: center; position: fixed; left: 12px; right: 12px; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 800; padding: 14px 18px; border: none; border-radius: 14px; background: #0f766e; color: #fff; font-size: 14px; box-shadow: 0 8px 20px rgba(0,0,0,.25); }
+  .pay-bar strong { font-size: 18px; }
+  .cart-section { margin-bottom: 70px; }
+  .quick-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.quick-input { width: 100%; box-sizing: border-box; padding: 14px 16px; font-size: 16px; border: 2px solid #e2e8f0; border-radius: 14px; background: #fff; }
+.quick-input:focus { outline: none; border-color: #1fa2c1; }
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.quick-item { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-height: 64px; padding: 10px 12px; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+.quick-item:active { background: #e0f2fe; }
+.quick-name { font-size: 13px; font-weight: 600; color: #0f172a; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.quick-price { font-size: 14px; font-weight: 700; color: #0b3c5d; }
+.quick-none { margin: 10px 4px 0; color: #475569; font-size: 14px; }
+.quick-none button { margin-left: 6px; background: none; border: none; color: #0f766e; font-weight: 700; text-decoration: underline; }
 </style>
