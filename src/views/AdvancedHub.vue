@@ -69,7 +69,69 @@ const saveExpense=async()=>{
  try{await persist('expense','/recurring-expenses',{...expenseForm.value,amount:Number(expenseForm.value.amount)});cancelEdit('expense');await load();saved('Gasto recurrente guardado')}
  catch(e){Swal.fire('Error',message(e),'error')}
 }
+const orderStatusLabel=status=>({pending:'Pendiente',confirmed:'Confirmado',preparing:'Preparando',ready:'Listo',delivered:'Entregado',cancelled:'Cancelado'}[status]||status)
+const showOrderDetail=o=>{
+ const rows=(o.items||[]).map(item=>`<tr><td>${String(item.product_name||'Producto')}</td><td style="text-align:center">${Number(item.quantity||0)}</td><td style="text-align:right">S/ ${Number(item.unit_price||0).toFixed(2)}</td><td style="text-align:right">S/ ${Number(item.subtotal||0).toFixed(2)}</td></tr>`).join('')
+ Swal.fire({title:'Detalle del pedido #'+o.id,width:700,confirmButtonText:'Cerrar',html:`
+  <div style="text-align:left;font-size:13px">
+   <p><b>Cliente:</b> ${String(o.customer_name||'—')}</p>
+   <p><b>Teléfono:</b> ${String(o.customer_phone||'—')}</p>
+   <p><b>Dirección:</b> ${String(o.delivery_address||'No indicada')}</p>
+   <p><b>Observaciones:</b> ${String(o.notes||'Sin observaciones')}</p>
+   <div style="overflow:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse">
+    <thead><tr><th style="text-align:left">Producto</th><th>Cant.</th><th style="text-align:right">Precio</th><th style="text-align:right">Subtotal</th></tr></thead>
+    <tbody>${rows||'<tr><td colspan="4">No hay detalle disponible.</td></tr>'}</tbody>
+   </table></div>
+   <h3 style="text-align:right;margin-top:16px">Total: ${money(o.total)}</h3>
+  </div>`})
+}
+const collectOrderPayments=async o=>{
+ const total=Number(o.total||0)
+ const result=await Swal.fire({
+  title:'Registrar pago del pedido #'+o.id,
+  width:560,
+  confirmButtonText:'Registrar venta y entregar',
+  cancelButtonText:'Cancelar',
+  showCancelButton:true,
+  focusConfirm:false,
+  html:`
+   <p style="text-align:left;font-size:13px">Total del pedido: <b>${money(total)}</b>. Agrega una o varias formas de pago. La suma debe coincidir con el total.</p>
+   <div id="catalog-payment-rows" style="display:grid;gap:8px;text-align:left">
+    <div class="catalog-payment-row" style="display:grid;grid-template-columns:1fr 120px;gap:8px">
+     <select class="swal2-select catalog-payment-method" style="width:100%;margin:0"><option value="cash">Efectivo</option><option value="yape">Yape</option><option value="plin">Plin</option><option value="transfer">Transferencia</option></select>
+     <input class="swal2-input catalog-payment-amount" type="number" min="0.01" step="0.01" value="${total.toFixed(2)}" style="width:100%;margin:0">
+    </div>
+   </div>
+   <button type="button" id="catalog-add-payment" style="margin-top:10px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc">+ Agregar otra forma de pago</button>
+   <p id="catalog-payment-error" style="color:#b91c1c;font-size:12px;margin-top:8px"></p>`,
+  didOpen:()=>{
+   const container=document.getElementById('catalog-payment-rows')
+   document.getElementById('catalog-add-payment').addEventListener('click',()=>{
+    const row=document.createElement('div')
+    row.className='catalog-payment-row'
+    row.style='display:grid;grid-template-columns:1fr 120px;gap:8px'
+    row.innerHTML='<select class="swal2-select catalog-payment-method" style="width:100%;margin:0"><option value="cash">Efectivo</option><option value="yape">Yape</option><option value="plin">Plin</option><option value="transfer">Transferencia</option></select><input class="swal2-input catalog-payment-amount" type="number" min="0.01" step="0.01" placeholder="Importe" style="width:100%;margin:0">'
+    container.appendChild(row)
+   })
+  },
+  preConfirm:()=>{
+   const rows=[...document.querySelectorAll('#catalog-payment-rows .catalog-payment-row')]
+   const payments=rows.map(row=>({payment_method:row.querySelector('.catalog-payment-method').value,amount:Number(row.querySelector('.catalog-payment-amount').value)}))
+   const sum=Math.round(payments.reduce((n,p)=>n+p.amount,0)*100)/100
+   if(payments.some(p=>!Number.isFinite(p.amount)||p.amount<=0)){Swal.showValidationMessage('Ingresa un importe válido en cada forma de pago.');return false}
+   if(Math.abs(sum-total)>0.01){Swal.showValidationMessage('Los pagos deben sumar exactamente '+money(total)+'.');return false}
+   return payments
+  }
+ })
+ if(!result.isConfirmed)return
+ try{
+  await api.post('/catalog-orders/'+o.id+'/register-sale',{payments:result.value})
+  await load()
+  Swal.fire('Venta registrada','El pedido quedó entregado y aparece en el módulo Ventas.','success')
+ }catch(e){Swal.fire('No se pudo registrar la venta',message(e),'error')}
+}
 const setOrderStatus=async(o,status)=>{
+ if(status==='delivered'){await collectOrderPayments(o);return}
  try{await api.patch('/catalog-orders/'+o.id,{status});await load();Swal.fire('Pedido actualizado','','success')}
  catch(e){Swal.fire('No se pudo cambiar el pedido',message(e),'warning')}
 }
@@ -100,7 +162,7 @@ onMounted(load)
  </div>
  <div v-else-if="active==='promotions'" class="advanced-panel"><h2>Promociones y ofertas</h2><p class="panel-copy">Crea campañas por porcentaje o importe fijo. La administración queda registrada para su aplicación en el POS.</p><div class="advanced-form"><label>Nombre<input v-model="promotionForm.name" placeholder="Ej. Oferta de fin de semana"></label><label>Tipo<select v-model="promotionForm.type"><option value="percentage">Porcentaje (%)</option><option value="fixed">Descuento fijo (S/)</option></select></label><label>Valor<input type="number" min="0.01" step="0.01" v-model.number="promotionForm.value"></label><label>Producto<select v-model="promotionForm.product_id"><option value="">Toda la tienda</option><option v-for="p in products" :key="p.id" :value="p.id">{{p.name}}</option></select></label><label>Compra mínima (S/)<input type="number" min="0" v-model.number="promotionForm.minimum_amount"></label><label>Desde<input type="datetime-local" v-model="promotionForm.starts_at"></label><label>Hasta<input type="datetime-local" v-model="promotionForm.ends_at"></label></div><div class="form-actions"><div class="form-buttons"><button v-if="editing.promotion" type="button" class="small-btn" @click="cancelEdit('promotion')">Cancelar</button><button class="primary-btn" @click="savePromotion">{{ editing.promotion ? 'Guardar cambios' : 'Crear promoción' }}</button></div></div><div class="data-table"><table><thead><tr><th>Promoción</th><th>Descuento</th><th>Producto</th><th>Vigencia</th><th>Estado</th><th class="act"></th></tr></thead><tbody><tr v-for="p in promotions" :key="p.id"><td>{{p.name}}</td><td>{{p.type==='percentage'?p.value+'%':money(p.value)}}</td><td>{{products.find(x=>String(x.id)===String(p.product_id))?.name||'Toda la tienda'}}</td><td>{{formatDate(p.starts_at)}} – {{formatDate(p.ends_at)}}</td><td><span :class="['pill',Boolean(p.active)?'active':'inactive']">{{Boolean(p.active)?'Activa':'Pausada'}}</span></td><td class="act"><button class="small-btn" @click="editPromotion(p)">Editar</button> <button class="small-btn" @click="togglePromotion(p)">{{Boolean(p.active)?'Pausar':'Activar'}}</button></td></tr><tr v-if="!promotions.length"><td colspan="6" class="empty-cell">No hay promociones creadas.</td></tr></tbody></table></div></div>
  <div v-else-if="active==='recurring'" class="advanced-panel"><h2>Gastos recurrentes</h2><p class="panel-copy">Registra alquiler, internet, servicios y otros pagos que debes recordar cada periodo.</p><div class="advanced-form"><label>Concepto<input v-model="expenseForm.description" placeholder="Ej. Alquiler del local"></label><label>Categoría<input v-model="expenseForm.category" placeholder="Local, servicios..."></label><label>Importe (S/)<input type="number" min="0.01" step="0.01" v-model.number="expenseForm.amount"></label><label>Frecuencia<select v-model="expenseForm.frequency"><option value="weekly">Semanal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></label><label>Próximo vencimiento<input type="date" v-model="expenseForm.next_due_at"></label></div><div class="form-actions"><div class="form-buttons"><button v-if="editing.expense" type="button" class="small-btn" @click="cancelEdit('expense')">Cancelar</button><button class="primary-btn" @click="saveExpense">{{ editing.expense ? 'Guardar cambios' : 'Guardar gasto recurrente' }}</button></div></div><div class="data-table"><table><thead><tr><th>Concepto</th><th>Categoría</th><th>Importe</th><th>Frecuencia</th><th>Próximo pago</th><th class="act"></th></tr></thead><tbody><tr v-for="e in recurring" :key="e.id"><td>{{e.description}}</td><td>{{e.category||'—'}}</td><td>{{money(e.amount)}}</td><td>{{ {weekly:'Semanal',monthly:'Mensual',yearly:'Anual'}[e.frequency] }}</td><td>{{formatDate(e.next_due_at)}}</td><td class="act"><button class="small-btn" @click="editExpense(e)">Editar</button></td></tr><tr v-if="!recurring.length"><td colspan="6" class="empty-cell">No hay gastos recurrentes.</td></tr></tbody></table></div></div>
- <div v-else-if="active==='orders'" class="advanced-panel"><h2>Pedidos del catálogo</h2><p class="panel-copy">Revisa pedidos recibidos por tu catálogo. El inventario no se descuenta hasta que confirmes el pedido.</p><div class="data-table"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Teléfono</th><th>Total</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead><tbody><tr v-for="o in orders" :key="o.id"><td>#{{o.id}}</td><td>{{o.customer_name}}</td><td>{{o.customer_phone||'—'}}</td><td>{{money(o.total)}}</td><td>{{new Date(o.created_at).toLocaleString('es-PE')}}</td><td><span class="pill">{{o.status}}</span></td><td><select class="status-select" :value="o.status" @change="setOrderStatus(o,$event.target.value)"><option value="pending">Pendiente</option><option value="confirmed">Confirmado</option><option value="preparing">Preparando</option><option value="ready">Listo</option><option value="delivered">Entregado</option><option value="cancelled">Cancelado</option></select></td></tr><tr v-if="!orders.length"><td colspan="7" class="empty-cell">Todavía no recibiste pedidos del catálogo.</td></tr></tbody></table></div></div>
+ <div v-else-if="active==='orders'" class="advanced-panel"><h2>Pedidos del catálogo</h2><p class="panel-copy">Revisa pedidos recibidos por tu catálogo. El inventario no se descuenta hasta que confirmes el pedido.</p><div class="data-table"><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Teléfono</th><th>Total</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead><tbody><tr v-for="o in orders" :key="o.id"><td>#{{o.id}}</td><td>{{o.customer_name}}</td><td>{{o.customer_phone||'—'}}</td><td>{{money(o.total)}}</td><td>{{new Date(o.created_at).toLocaleString('es-PE')}}</td><td><span class="pill">{{orderStatusLabel(o.status)}}</span></td><td class="act"><button class="small-btn" type="button" @click="showOrderDetail(o)">Detalle</button> <select class="status-select" :value="o.status" :disabled="o.status==='cancelled'" @change="setOrderStatus(o,$event.target.value)"><option value="pending">Pendiente</option><option value="confirmed">Confirmado</option><option value="preparing">Preparando</option><option value="ready">Listo</option><option value="delivered">Entregar y registrar venta</option><option value="cancelled">Cancelado</option></select></td></tr><tr v-if="!orders.length"><td colspan="7" class="empty-cell">Todavía no recibiste pedidos del catálogo.</td></tr></tbody></table></div></div>
  <div v-else-if="active==='locations'" class="advanced-panel"><h2>Sucursales y puntos de venta</h2><p class="panel-copy">Prepara el registro de locales para organizar la operación de tu negocio.</p><div class="advanced-form"><label>Nombre del local<input v-model="locationForm.name" placeholder="Ej. Tienda principal"></label><label>Dirección<input v-model="locationForm.address"></label><label>Teléfono<input v-model="locationForm.phone"></label><label class="check-label"><input type="checkbox" v-model="locationForm.is_default"> Establecer como principal</label></div><div class="form-actions"><div class="form-buttons"><button v-if="editing.location" type="button" class="small-btn" @click="cancelEdit('location')">Cancelar</button><button class="primary-btn" @click="saveLocation">{{ editing.location ? 'Guardar cambios' : 'Registrar local' }}</button></div></div><div class="data-table"><table><thead><tr><th>Local</th><th>Dirección</th><th>Teléfono</th><th>Tipo</th><th class="act"></th></tr></thead><tbody><tr v-for="l in locations" :key="l.id"><td>{{l.name}}</td><td>{{l.address||'—'}}</td><td>{{l.phone||'—'}}</td><td>{{Boolean(l.is_default)?'Principal':'Sucursal'}}</td><td class="act"><button class="small-btn" @click="editLocation(l)">Editar</button></td></tr><tr v-if="!locations.length"><td colspan="5" class="empty-cell">Aún no hay locales registrados.</td></tr></tbody></table></div></div>
  <div v-else class="advanced-panel"><h2>Registro de actividad</h2><p class="panel-copy">Consulta operaciones recientes registradas por el sistema.</p><div class="data-table"><table><thead><tr><th>Fecha</th><th>Acción</th><th>Registro</th><th>Detalle</th></tr></thead><tbody><tr v-for="a in logs" :key="a.id"><td>{{new Date(a.created_at).toLocaleString('es-PE')}}</td><td>{{a.action}}</td><td>{{a.entity_type}} #{{a.entity_id||'—'}}</td><td>{{a.metadata||'—'}}</td></tr><tr v-if="!logs.length"><td colspan="4" class="empty-cell">No hay actividad registrada todavía.</td></tr></tbody></table></div></div>
  <p v-if="loading" class="loading-note">Actualizando información…</p>
