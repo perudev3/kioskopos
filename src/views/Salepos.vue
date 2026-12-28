@@ -15,6 +15,7 @@ import {
 
 import Cart from '../components/Cart.vue'
 import PaymentModal from '../components/PaymentModal.vue'
+import SaleDetailModal from '../components/SaleDetailModal.vue'
 import { bestPromotion } from '../lib/promotions'
 
 /* =========================================================
@@ -27,6 +28,7 @@ const PRODUCT_CREATE_ENDPOINT = '/products'
 const products = ref([])
 const cart = ref([])
 const showPayment = ref(false)
+const completedSale = ref(null)
 const paymentMethod = ref('cash')
 const user = ref(null)
 const loading = ref(false)
@@ -886,6 +888,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
     offlinePayload = payload
     const saleResponse = await api.post('/pos/sales', payload)
 
+    completedSale.value = saleResponse?.data?.sale?.id ? saleResponse.data.sale : null
     cart.value = []
     showPayment.value = false
     await loadProducts()
@@ -1377,7 +1380,11 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
       @close="showPayment = false"
     />
     </Teleport>
-    </Teleport>
+    <SaleDetailModal
+      v-if="completedSale"
+      :sale="completedSale"
+      @close="completedSale = null"
+    />
   </div>
 </template>
 
