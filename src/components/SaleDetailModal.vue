@@ -117,7 +117,8 @@ const exportPNG = async () => {
       </div>
 
       <!-- BOTONES -->
-      <button class="btn primary" @click="openElectronicBilling">Emitir comprobante SUNAT</button>
+      <div v-if="sale.cpe_document_id" class="cpe-status">Comprobante SUNAT: <strong>{{ sale.cpe_number || sale.cpe_document_id }}</strong> · {{ sale.cpe_status }}</div>
+      <button v-else class="btn primary" @click="openElectronicBilling">Emitir comprobante SUNAT</button>
       <button class="btn primary" @click="exportPNG">
         🧾 Descargar boleta
       </button>
