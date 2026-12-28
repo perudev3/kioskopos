@@ -1367,6 +1367,8 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
       </form>
     </div>
 
+    </Teleport>
+
     <!-- Modal Pago -->
     <Teleport to="body">
     <PaymentModal
