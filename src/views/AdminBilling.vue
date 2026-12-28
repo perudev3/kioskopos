@@ -20,4 +20,35 @@ onMounted(load)
 <section class="card"><h2>Usuarios KioPOS</h2><p class="note">El token de empresa se cifra en el backend y nunca se devuelve al navegador. Las cuotas y vencimientos se verifican en la API de facturación.</p><p v-if="loading">Cargando…</p><div v-for="u in users" :key="u.id" class="user"><div><b>{{u.name||u.email}}</b><small>{{u.email}}</small></div><div><strong :class="u.billing_enabled?'on':'off'">{{u.billing_enabled?'Habilitada':'No incluida'}}</strong><small>{{u.billing_plan_name||'Sin plan asignado'}}</small></div><button @click="edit(u)">Configurar</button></div></section><div v-if="selected" class="overlay" @click.self="selected=null"><section class="modal"><button class="close" @click="selected=null">×</button><h2>{{selected.name||selected.email}}</h2><label class="check"><input v-model="f.enabled" type="checkbox"/> Habilitar facturación electrónica</label><label>Cuenta de usuario FISCORA<select v-model="f.external_user_id"><option value="">Selecciona la cuenta del cliente</option><option v-for="x in externalUsers" :key="x.id" :value="String(x.id)">{{x.name}} · {{x.email}} (ID {{x.id}})</option></select></label><label>Plan<select v-model="f.plan_id"><option value="">Seleccionar</option><option v-for="p in plans" :key="p.id" :value="String(p.id)">{{p.name}} · {{p.monthly_documents_limit??'Sin límite'}}/mes</option></select></label><label>Token de empresa<textarea v-model="f.company_token" rows="3" placeholder="Token emitido desde el panel FISCORA"/></label><small>{{selected.billing_token_configured?'Ya hay un token seguro guardado; déjalo vacío para conservarlo.':'No hay token guardado: pega el token de integración de la empresa.'}}</small><div class="dates"><label>Inicio<input v-model="f.starts_at" type="date"/></label><label>Vencimiento<input v-model="f.ends_at" type="date"/></label></div><footer><button class="cancel" @click="selected=null">Cancelar</button><button class="save" :disabled="saving" @click="save">{{saving?'Guardando…':'Guardar'}}</button></footer></section></div></main></template>
 <style scoped>
 .plans-head{display:flex;justify-content:space-between;gap:12px;align-items:center}.plans-head span{font-size:12px;color:#64748b}.plan-form{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:10px;align-items:end;margin:15px 0}.plan-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700}.plan-form input{padding:9px;border:1px solid #cbd5e1;border-radius:8px;min-width:0}.plan-row{display:grid;grid-template-columns:1fr 80px 75px 90px;gap:8px;align-items:center;padding:12px 0;border-top:1px solid #eef2f7}.plan-row small{display:block;color:#64748b;margin-top:4px}.admin{max-width:1050px;margin:auto;padding:24px;color:#172033}header{display:flex;justify-content:space-between;align-items:center}header small{color:#087b9a;font-weight:700}h1{font-size:26px;margin:5px 0}header p,.note{color:#64748b}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stats article,.card{background:white;border:1px solid #e5eaf0;border-radius:13px;padding:18px}.stats b{display:block;font-size:25px}.stats span,.user small{color:#64748b}.card h2{margin:0 0 8px}.note{font-size:13px}.user{display:grid;grid-template-columns:1fr 190px 110px;gap:12px;align-items:center;padding:13px 0;border-top:1px solid #eef2f7}.user small{display:block;margin-top:4px}.on{color:#15803d}.off{color:#64748b}button{border:0;border-radius:8px;padding:10px 14px;background:#eaf2fb;color:#15538a;font-weight:700}.overlay{position:fixed;inset:0;background:#0f172a88;z-index:2000;display:grid;place-items:center;padding:14px}.modal{position:relative;background:white;border-radius:14px;padding:23px;width:min(540px,100%);max-height:90vh;overflow:auto}.modal label{display:flex;flex-direction:column;gap:6px;margin:13px 0;font-size:13px;font-weight:700}.modal input:not([type=checkbox]),.modal select,.modal textarea{border:1px solid #cbd5e1;border-radius:8px;padding:10px}.modal .check{flex-direction:row;align-items:center}.close{position:absolute;right:12px;top:10px;background:none;font-size:25px}.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}footer{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}.save{background:#0868ca;color:white}.cancel{background:#e2e8f0}@media(max-width:650px){.plan-form{grid-template-columns:1fr 1fr}.plan-row{grid-template-columns:1fr auto}.plans-head{align-items:flex-start;flex-direction:column}.admin{padding:14px}.stats{grid-template-columns:1fr}.user{grid-template-columns:1fr auto}.dates{grid-template-columns:1fr}}
+
+/* Ajustes para pantallas pequeñas y tablets */
+@media (max-width: 768px) {
+  .admin { width: 100%; max-width: 100%; padding: 68px 14px 88px; overflow-x: clip; }
+  header { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  header > div { min-width: 0; flex: 1 1 220px; }
+  header h1 { font-size: clamp(21px, 5vw, 26px); overflow-wrap: anywhere; }
+  header p { line-height: 1.45; }
+  .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stats article, .card { min-width: 0; padding: 13px; }
+  .stats b { font-size: clamp(19px, 5vw, 25px); }
+  .plan-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .plan-form label { min-width: 0; }
+  .plan-form input { width: 100%; min-width: 0; }
+  .plan-form button { min-width: 0; }
+  .plan-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .plan-row > div { min-width: 0; overflow-wrap: anywhere; }
+  .plan-row button { width: 100%; }
+  .user { grid-template-columns: minmax(0, 1fr) auto; }
+  .user > div { min-width: 0; overflow-wrap: anywhere; }
+  .user button { grid-column: 1 / -1; width: 100%; }
+  .overlay { padding: 10px; align-items: end; }
+  .modal { width: 100%; max-width: 560px; max-height: min(88dvh, 760px); padding: 18px; border-radius: 16px 16px 10px 10px; overflow-y: auto; }
+}
+@media (max-width: 420px) {
+  .stats { grid-template-columns: 1fr; }
+  .plan-form { grid-template-columns: 1fr; }
+  .plan-row { grid-template-columns: minmax(0, 1fr); }
+  .plan-row > span { justify-self: start; }
+  .dates { grid-template-columns: 1fr; }
+}
 </style>
