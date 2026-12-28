@@ -618,4 +618,46 @@ td { padding: 12px 14px; vertical-align: middle; }
 .slide-enter-from, .slide-leave-to { opacity: 0; transform: translateY(-8px); }
 .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
+
+/* Mejoras de adaptación móvil: evita desbordamientos y respeta la navegación fija */
+.page { width: 100%; max-width: 100%; min-width: 0; overflow-x: clip; }
+.page-header > * { min-width: 0; }
+.search-input { min-width: 0; }
+table { min-width: 620px; }
+.desktop-table { overflow-x: auto; }
+.modal-backdrop { padding: 14px; overflow-y: auto; }
+.modal { min-width: 0; max-height: calc(100dvh - 28px); overflow-y: auto; }
+@media (max-width: 768px) {
+  .page { padding: 68px 14px 88px; }
+  .page-header { align-items: flex-start; }
+  .header-left { min-width: 0; flex: 1 1 200px; }
+  .page-header .btn-primary { flex: 0 0 auto; }
+  .stats-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stat-card { min-width: 0; padding: 12px 10px; }
+  .stat-num { font-size: clamp(18px, 5vw, 25px); }
+  .stat-label { font-size: 10px; overflow-wrap: anywhere; }
+  .form-card { padding: 14px; }
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .field, .field input { min-width: 0; width: 100%; }
+  .plan-selector { gap: 6px; }
+  .plan-btn { flex: 1 1 auto; }
+  .uc-top { min-width: 0; flex-wrap: wrap; }
+  .uc-info { flex: 1 1 140px; }
+  .uc-top .plan-badge { margin-left: 50px; }
+  .uc-bottom { flex-wrap: wrap; }
+  .uc-actions { flex-wrap: wrap; }
+  .btn-action { min-height: 36px; }
+  .modal-backdrop { align-items: flex-end; padding: 10px; }
+  .modal { max-width: 560px; padding: 18px; border-radius: 16px 16px 10px 10px; }
+}
+@media (max-width: 420px) {
+  .stats-row { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .page-header { flex-direction: column; align-items: stretch; }
+  .page-header .btn-primary { width: 100%; }
+  .uc-top .plan-badge { margin-left: 0; }
+  .uc-bottom { align-items: stretch; flex-direction: column; }
+  .uc-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .uc-actions .btn-action { white-space: normal; }
+}
 </style>
