@@ -71,6 +71,7 @@ const saveExpense=async()=>{
 }
 const orderStatusLabel=status=>({pending:'Pendiente',confirmed:'Confirmado',preparing:'Preparando',ready:'Listo',delivered:'Entregado',cancelled:'Cancelado'}[status]||status)
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll(String.fromCharCode(34),'&quot;').replaceAll("'",'&#39;')
+const showOrderDetail=o=>{
  const rows=(o.items||[]).map(item=>`<tr><td>${escapeHtml(item.product_name||'Producto')}</td><td style="text-align:center">${Number(item.quantity||0)}</td><td style="text-align:right">S/ ${Number(item.unit_price||0).toFixed(2)}</td><td style="text-align:right">S/ ${Number(item.subtotal||0).toFixed(2)}</td></tr>`).join('')
  Swal.fire({title:'Detalle del pedido #'+o.id,width:700,confirmButtonText:'Cerrar',html:`
   <div style="text-align:left;font-size:13px">
