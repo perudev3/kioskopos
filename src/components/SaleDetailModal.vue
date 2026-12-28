@@ -29,14 +29,91 @@ const paymentDetails = (sale) => {
 };
 const items = ref([])
 const receiptRef = ref(null)
+const business = ref({})
+
+const escapePrintHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[char]))
+
+const printThermalTicket = () => {
+  if (!items.value.length) {
+    window.alert('Los productos de la venta todavía se están cargando. Intenta nuevamente.')
+    return
+  }
+
+  const printWindow = window.open('', '_blank', 'width=420,height=720')
+  if (!printWindow) {
+    window.alert('El navegador bloqueó la ventana de impresión. Permite las ventanas emergentes para KioPOS e inténtalo nuevamente.')
+    return
+  }
+
+  const seller = business.value || {}
+  const paymentRows = paymentDetails(props.sale)
+  const itemRows = items.value.map(item => {
+    const quantity = Number(item.quantity || 0)
+    const weight = Number(item.weight || 0)
+    const unitPrice = Number(item.price || 0)
+    const subtotal = Number(item.subtotal ?? unitPrice * quantity)
+    const quantityLabel = weight > 0
+      ? `${formatWeight(weight)} × ${quantity} porción(es)`
+      : `${quantity} und × S/ ${unitPrice.toFixed(2)}`
+    return `<div class="item"><strong>${escapePrintHtml(item.product?.name || 'Producto')}</strong><div class="line"><span>${escapePrintHtml(quantityLabel)}</span><b>S/ ${subtotal.toFixed(2)}</b></div></div>`
+  }).join('')
+
+  const paymentsHtml = paymentRows.length
+    ? paymentRows.map(payment => `<div class="line"><span>${escapePrintHtml(payment.method || 'Pago')}</span><span>S/ ${Number(payment.amount || 0).toFixed(2)}</span></div>`).join('')
+    : '<div class="line"><span>Forma de pago</span><span>Registrada</span></div>'
+
+  printWindow.document.open()
+  printWindow.document.write(`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ticket de venta #${escapePrintHtml(props.sale.id)}</title>
+<style>
+@page{size:80mm auto;margin:3mm}
+*{box-sizing:border-box}
+html,body{width:74mm;margin:0;padding:0;background:#fff;color:#000}
+body{font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.35}
+.ticket{width:100%;padding:1mm 0}
+.center{text-align:center}.business{font-size:16px;font-weight:700;margin:0 0 3px}
+.muted{font-size:10px}.rule{border:0;border-top:1px dashed #000;margin:8px 0}
+.line{display:flex;justify-content:space-between;gap:8px;margin:3px 0}
+.item{margin:6px 0}.item strong{display:block;overflow-wrap:anywhere}
+.total{font-size:15px;font-weight:700}.thanks{margin-top:12px}
+@media screen{body{margin:12px auto}}
+</style></head><body><main class="ticket">
+<header class="center">
+<div class="business">${escapePrintHtml(seller.business_name || seller.trade_name || seller.name || 'KioPOS')}</div>
+${seller.ruc ? `<div>RUC: ${escapePrintHtml(seller.ruc)}</div>` : ''}
+${seller.address ? `<div>${escapePrintHtml(seller.address)}</div>` : ''}
+${seller.phone ? `<div>Tel: ${escapePrintHtml(seller.phone)}</div>` : ''}
+<div><strong>TICKET DE VENTA</strong></div>
+<div>Venta #${escapePrintHtml(props.sale.id)}</div>
+</header>
+<hr class="rule">
+<div class="line"><span>Fecha</span><span>${escapePrintHtml(new Date(props.sale.created_at).toLocaleString('es-PE'))}</span></div>
+${props.sale.customer_name ? `<div>Cliente: ${escapePrintHtml(props.sale.customer_name)}</div>` : ''}
+<hr class="rule">
+${itemRows}
+<hr class="rule">
+<div class="line total"><span>TOTAL</span><span>S/ ${Number(props.sale.total || 0).toFixed(2)}</span></div>
+<div style="margin-top:6px"><strong>Pagos</strong>${paymentsHtml}</div>
+${Number(props.sale.total || 0) - Number(props.sale.amount_paid || 0) > 0.005 ? `<div class="line"><span>Saldo pendiente</span><b>S/ ${(Number(props.sale.total || 0) - Number(props.sale.amount_paid || 0)).toFixed(2)}</b></div>` : ''}
+<p class="center thanks">¡Gracias por su compra!</p>
+</main><script>window.onload=function(){window.focus();setTimeout(function(){window.print()},350)};<\/script></body></html>`)
+  printWindow.document.close()
+}
 
 /* =========================
    CARGAR ITEMS DESDE LA API
 ========================= */
 onMounted(async () => {
   try {
-    const response = await api.get(`/sales/${props.sale.id}/items`)
+    const [response, settings] = await Promise.all([
+      api.get(`/sales/${props.sale.id}/items`),
+      api.get('/business-settings').catch(() => null)
+    ])
     items.value = response.data.items || []
+    business.value = settings?.data?.users?.[0] || {}
   } catch (error) {
     console.error('Error cargando ítems de la venta:', error)
   }
@@ -118,7 +195,8 @@ const exportPNG = async () => {
 
       <!-- BOTONES -->
       <div v-if="sale.cpe_document_id" class="cpe-status">Comprobante SUNAT: <strong>{{ sale.cpe_number || sale.cpe_document_id }}</strong> · {{ sale.cpe_status }}</div>
-      <button v-else class="btn primary" @click="openElectronicBilling">Emitir comprobante SUNAT</button>
+      <button v-else class="btn primary" @click="openElectronicBilling">Emitir comprobante electrónico</button>
+      <button class="btn primary" @click="printThermalTicket">Imprimir ticket · 80 mm</button>
       <button class="btn primary" @click="exportPNG">
         🧾 Descargar boleta
       </button>
