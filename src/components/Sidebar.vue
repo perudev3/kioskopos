@@ -119,6 +119,10 @@ onBeforeUnmount(() => {
           <ReceiptText class="nav-icon" aria-hidden="true" />
           Ventas
         </button>
+        <button @click="go('/billing')" :class="['btn', isActive('/billing') ? 'active' : '']">
+          <ReceiptText class="nav-icon" aria-hidden="true" />
+          Facturación electrónica
+        </button>
         <button @click="go('/pending-payments')" :class="['btn', isActive('/pending-payments') ? 'active' : '']">
           <HandCoins class="nav-icon" aria-hidden="true" />
           Cobros
@@ -190,6 +194,10 @@ onBeforeUnmount(() => {
       <div v-if="role === 'admin'" class="nav-section">
         <span class="section-title">ADMINISTRACIÓN</span>
 
+        <button @click="go('/admin-billing')" :class="['btn', route.path === '/admin-billing' ? 'active' : '']">
+          <ReceiptText class="nav-icon" aria-hidden="true" />
+          Planes y facturación
+        </button>
         <button @click="go('/users')" :class="['btn', route.path === '/users' ? 'active' : '']">
           <Users class="nav-icon" aria-hidden="true" />
           Usuarios

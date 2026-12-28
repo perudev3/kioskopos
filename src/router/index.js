@@ -62,6 +62,12 @@ const routes = [
         meta: { title: 'Punto de Venta', requiresAuth: true },
       },
       {
+        path: 'billing', component: () => import('../views/Billing.vue'), meta: { title: 'Facturación electrónica', requiresAuth: true },
+      },
+      {
+        path: 'admin-billing', component: () => import('../views/AdminBilling.vue'), meta: { title: 'Planes y facturación', requiresAuth: true, requiresAdmin: true },
+      },
+      {
         path: 'users',
         component: () => import('../views/AdminUsers.vue'),
         meta: { title: 'Usuarios', requiresAuth: true },
@@ -110,6 +116,8 @@ router.beforeEach((to, from, next) => {
   if (to.meta.requiresAuth && !isAuthenticated) {
     return next('/login');
   }
+
+  if (to.meta.requiresAdmin && user?.role !== 'admin') return next('/');
 
   // Si ya está logueado y trata de ir al login, redirigir al inicio o usuarios
   if (to.path === '/login' && isAuthenticated) {
