@@ -35,6 +35,35 @@ const escapePrintHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char 
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]))
 
+const printElectronicThermalTicket = async () => {
+  const status = String(props.sale.cpe_status || '').trim().toLowerCase()
+  if (!props.sale.cpe_document_id || !['accepted', 'aceptado'].includes(status)) {
+    window.alert('La boleta electrónica estará disponible para impresión cuando FISCORA confirme su aceptación.')
+    return
+  }
+
+  const printWindow = window.open('about:blank', '_blank')
+  if (!printWindow) {
+    window.alert('Permite las ventanas emergentes para KioPOS e inténtalo nuevamente.')
+    return
+  }
+
+  try {
+    const response = await api.get(`/billing/documents/${encodeURIComponent(props.sale.cpe_document_id)}/pdf`, {
+      params: { formato: 'ticket' },
+      responseType: 'blob'
+    })
+    const blob = new Blob([response.data], { type: 'application/pdf' })
+    if (blob.size < 100) throw new Error('FISCORA no devolvió un PDF térmico válido.')
+    const url = URL.createObjectURL(blob)
+    printWindow.location.href = url
+    window.setTimeout(() => URL.revokeObjectURL(url), 120000)
+  } catch (error) {
+    printWindow.close()
+    window.alert(error.response?.data?.message || error.message || 'No se pudo preparar la boleta electrónica.')
+  }
+}
+
 const printThermalTicket = () => {
   if (!items.value.length) {
     window.alert('Los productos de la venta todavía se están cargando. Intenta nuevamente.')
@@ -194,7 +223,8 @@ const exportPNG = async () => {
       </div>
 
       <!-- BOTONES -->
-      <div v-if="sale.cpe_document_id" class="cpe-status">Comprobante SUNAT: <strong>{{ sale.cpe_number || sale.cpe_document_id }}</strong> · {{ sale.cpe_status }}</div>
+      <div v-if="sale.cpe_document_id" class="cpe-status">Comprobante electrónico: <strong>{{ sale.cpe_number || sale.cpe_document_id }}</strong> · {{ sale.cpe_status }}</div>
+      <button v-if="sale.cpe_document_id" class="btn primary" :disabled="!['accepted','aceptado'].includes(String(sale.cpe_status || '').toLowerCase())" @click="printElectronicThermalTicket">Imprimir boleta electrónica · 80 mm</button>
       <button v-else class="btn primary" @click="openElectronicBilling">Emitir comprobante electrónico</button>
       <button class="btn primary" @click="printThermalTicket">Imprimir ticket · 80 mm</button>
       <button class="btn primary" @click="exportPNG">
