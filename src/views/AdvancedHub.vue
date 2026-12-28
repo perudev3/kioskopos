@@ -70,7 +70,7 @@ const saveExpense=async()=>{
  catch(e){Swal.fire('Error',message(e),'error')}
 }
 const orderStatusLabel=status=>({pending:'Pendiente',confirmed:'Confirmado',preparing:'Preparando',ready:'Listo',delivered:'Entregado',cancelled:'Cancelado'}[status]||status)
-const escapeHtml=value=>String(value??'').replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[char]))\nconst showOrderDetail=o=>{
+const escapeHtml=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;')
  const rows=(o.items||[]).map(item=>`<tr><td>${escapeHtml(item.product_name||'Producto')}</td><td style="text-align:center">${Number(item.quantity||0)}</td><td style="text-align:right">S/ ${Number(item.unit_price||0).toFixed(2)}</td><td style="text-align:right">S/ ${Number(item.subtotal||0).toFixed(2)}</td></tr>`).join('')
  Swal.fire({title:'Detalle del pedido #'+o.id,width:700,confirmButtonText:'Cerrar',html:`
   <div style="text-align:left;font-size:13px">
