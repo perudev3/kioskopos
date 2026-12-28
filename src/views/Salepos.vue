@@ -1385,6 +1385,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
       :sale="completedSale"
       @close="completedSale = null"
     />
+    </Teleport>
   </div>
 </template>
 
