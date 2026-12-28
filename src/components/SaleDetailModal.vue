@@ -2,9 +2,12 @@
 import { ref, onMounted } from 'vue'
 import api from '../lib/axios'
 import html2canvas from 'html2canvas'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({ sale: Object })
 const emit = defineEmits(['close'])
+const router = useRouter()
+const openElectronicBilling = () => { router.push({ path: '/billing', query: { saleId: props.sale.id } }); emit('close') }
 
 const formatWeight = (kg) => {
   const grams = Math.round(Number(kg || 0) * 1000)
@@ -114,6 +117,7 @@ const exportPNG = async () => {
       </div>
 
       <!-- BOTONES -->
+      <button class="btn primary" @click="openElectronicBilling">Emitir comprobante SUNAT</button>
       <button class="btn primary" @click="exportPNG">
         🧾 Descargar boleta
       </button>
