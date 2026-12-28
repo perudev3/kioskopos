@@ -70,14 +70,14 @@ const saveExpense=async()=>{
  catch(e){Swal.fire('Error',message(e),'error')}
 }
 const orderStatusLabel=status=>({pending:'Pendiente',confirmed:'Confirmado',preparing:'Preparando',ready:'Listo',delivered:'Entregado',cancelled:'Cancelado'}[status]||status)
-const showOrderDetail=o=>{
- const rows=(o.items||[]).map(item=>`<tr><td>${String(item.product_name||'Producto')}</td><td style="text-align:center">${Number(item.quantity||0)}</td><td style="text-align:right">S/ ${Number(item.unit_price||0).toFixed(2)}</td><td style="text-align:right">S/ ${Number(item.subtotal||0).toFixed(2)}</td></tr>`).join('')
+const escapeHtml=value=>String(value??'').replace(/[&<>\"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[char]))\nconst showOrderDetail=o=>{
+ const rows=(o.items||[]).map(item=>`<tr><td>${escapeHtml(item.product_name||'Producto')}</td><td style="text-align:center">${Number(item.quantity||0)}</td><td style="text-align:right">S/ ${Number(item.unit_price||0).toFixed(2)}</td><td style="text-align:right">S/ ${Number(item.subtotal||0).toFixed(2)}</td></tr>`).join('')
  Swal.fire({title:'Detalle del pedido #'+o.id,width:700,confirmButtonText:'Cerrar',html:`
   <div style="text-align:left;font-size:13px">
-   <p><b>Cliente:</b> ${String(o.customer_name||'—')}</p>
-   <p><b>Teléfono:</b> ${String(o.customer_phone||'—')}</p>
-   <p><b>Dirección:</b> ${String(o.delivery_address||'No indicada')}</p>
-   <p><b>Observaciones:</b> ${String(o.notes||'Sin observaciones')}</p>
+   <p><b>Cliente:</b> ${escapeHtml(o.customer_name||'—')}</p>
+   <p><b>Teléfono:</b> ${escapeHtml(o.customer_phone||'—')}</p>
+   <p><b>Dirección:</b> ${escapeHtml(o.delivery_address||'No indicada')}</p>
+   <p><b>Observaciones:</b> ${escapeHtml(o.notes||'Sin observaciones')}</p>
    <div style="overflow:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse">
     <thead><tr><th style="text-align:left">Producto</th><th>Cant.</th><th style="text-align:right">Precio</th><th style="text-align:right">Subtotal</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="4">No hay detalle disponible.</td></tr>'}</tbody>
