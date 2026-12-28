@@ -1380,6 +1380,7 @@ const saveSale = async ({ customer_name, customer_phone, comment, payments, amou
       @close="showPayment = false"
     />
     </Teleport>
+    <Teleport to="body">
     <SaleDetailModal
       v-if="completedSale"
       :sale="completedSale"
