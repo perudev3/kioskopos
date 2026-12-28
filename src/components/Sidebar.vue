@@ -227,6 +227,13 @@ onBeforeUnmount(() => {
     </button>
   </nav>
 
+  <!-- BARRA INFERIOR DEL ADMINISTRADOR (solo celular) -->
+  <nav v-if="role === 'admin'" class="admin-bottom-nav" aria-label="Administración">
+    <button :class="{ on: route.path === '/users' }" @click="go('/users')"><Users class="nav-icon" aria-hidden="true" />Usuarios</button>
+    <button :class="{ on: route.path === '/admin-billing' }" @click="go('/admin-billing')"><ReceiptText class="nav-icon" aria-hidden="true" />Facturación</button>
+    <button @click.stop="open = !open"><Menu class="nav-icon" aria-hidden="true" />Menú</button>
+  </nav>
+
   <!-- BOTÓN TOGGLE -->
   <button class="toggle" aria-label="Abrir o cerrar el menú" @click="open = !open">
     <Menu class="nav-icon" aria-hidden="true" />
@@ -466,7 +473,7 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.bottom-nav { display: none; }
+.bottom-nav, .admin-bottom-nav { display: none; }
 
 @media (max-width: 768px) {
   .bottom-nav {
@@ -497,7 +504,23 @@ onBeforeUnmount(() => {
   }
 
   .bottom-nav .nav-icon { width: 22px; height: 22px; }
-  .bottom-nav button.on { color: #0b3c5d; background: #e0f2fe; border-radius: 10px; }
+  .bottom-nav button.on, .admin-bottom-nav button.on { color: #0b3c5d; background: #e0f2fe; border-radius: 10px; }
+  .admin-bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 900;
+    background: #fff;
+    border-top: 1px solid #e5e7eb;
+    padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+  }
+  .admin-bottom-nav button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; min-width: 0; background: none; border: 0; color: #64748b;
+    font-size: 12px; font-weight: 600; padding: 4px 0;
+  }
+  .admin-bottom-nav .nav-icon { width: 22px; height: 22px; }
   .bottom-nav .count { position: absolute; top: 0; right: 14%; }
 }
 
