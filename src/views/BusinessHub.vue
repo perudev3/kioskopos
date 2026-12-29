@@ -191,4 +191,73 @@ onMounted(loadAll)
 .form-buttons{display:flex;gap:8px;align-items:center}.align-end{gap:8px}.table-wrap .act{position:sticky;right:0;background:#fff;text-align:right;box-shadow:-6px 0 8px -8px #0f172a55}.opening{margin-left:14px;white-space:nowrap}
 @media(max-width:900px){.metrics,.report-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.tabs{display:none}.module-tab-select{display:flex}}
 @media(max-width:560px){.hub{padding:14px}.hub-head{align-items:flex-start}.hub h2{font-size:21px}.metrics strong,.report-grid strong{font-size:18px}.form-grid{grid-template-columns:1fr}.panel{padding:14px}.tabs button{font-size:12px;padding:9px 11px}}
+
+/* Organización visual: formulario y registros como áreas independientes. */
+.panel > .form-grid {
+  background: #f7f9fc;
+  border: 1px solid #e5ebf2;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 18px 0 14px;
+  align-items: end;
+}
+.panel > .form-buttons,
+.panel > .actions {
+  padding: 0 2px 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #e8edf3;
+}
+.panel > .table-wrap {
+  margin: 14px 0 22px;
+  border: 1px solid #e6ebf1;
+  border-radius: 11px;
+  background: #fff;
+}
+.panel > .table-wrap table { margin: 0; }
+.panel > .table-wrap th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f1f5f9;
+  font-size: 11px;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.panel > .table-wrap td { background: #fff; }
+.panel > .table-wrap tr:hover td { background: #f8fbfd; }
+.panel > .subheading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 10px;
+  padding-top: 4px;
+  color: var(--kiopos-navy,#0b3c5d);
+}
+.panel > .subheading::before {
+  content: '';
+  width: 4px;
+  height: 18px;
+  border-radius: 4px;
+  background: #0e7490;
+}
+.panel > h3 + .muted + .form-grid,
+.panel > h3 + p + .form-grid {
+  margin-top: 18px;
+}
+.panel > .panel-title {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #edf1f5;
+}
+.panel > .panel-title h3 { margin: 0 0 5px; }
+.panel > .panel-title p { margin: 0; }
+.panel > .cash-expected + .form-grid { margin-top: 14px; }
+.panel > .report-grid { margin-top: 18px; }
+.panel > .danger { margin: 0 0 12px; }
+.table-wrap .act { z-index: 2; }
+@media (max-width: 700px) {
+  .panel > .form-grid { padding: 13px; margin: 14px 0 12px; }
+  .panel > .form-buttons, .panel > .actions { padding-bottom: 14px; margin-bottom: 14px; }
+  .panel > .table-wrap { margin: 12px 0 18px; }
+}
+
 </style>
