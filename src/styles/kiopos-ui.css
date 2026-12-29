@@ -1,0 +1,200 @@
+/* ==========================================================================
+   KioPOS · capa visual compartida (modals, alertas y tablas)
+   Solo estilos: no cambia estructura ni lógica. Paleta de la marca:
+   marino #0b3c5d · turquesa #29b6e8 · naranja #ff9f1c · verde #1abc9c
+   ========================================================================== */
+:root {
+  --kp-navy: #0b3c5d;
+  --kp-navy-2: #1f7fa8;
+  --kp-cyan: #29b6e8;
+  --kp-ink: #17324b;
+  --kp-muted: #64748b;
+  --kp-line: #e3eaf2;
+  --kp-soft: #f3f8fc;
+  --kp-ring: 0 0 0 3px rgba(41, 182, 232, .20);
+}
+
+/* ---------- MODALS: fondo ---------- */
+html body .modal-backdrop,
+html body .backdrop {
+  background: rgba(8, 28, 45, .58);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  overscroll-behavior: contain;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+
+/* ---------- MODALS: tarjeta ---------- */
+html body .modal-backdrop .modal,
+html body .backdrop .modal {
+  color: var(--kp-ink);
+  background: #fff;
+  border: 1px solid var(--kp-line);
+  border-top: 4px solid var(--kp-cyan);
+  border-radius: 18px;
+  box-shadow: 0 28px 60px rgba(8, 28, 45, .34);
+  max-height: min(92vh, 92dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  animation: kp-pop .18s ease-out;
+}
+@keyframes kp-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Títulos */
+html body .modal-backdrop .modal :is(h2, h3, .modal-title),
+html body .backdrop .modal :is(h2, h3, .modal-title) {
+  color: var(--kp-navy);
+  letter-spacing: -.01em;
+}
+
+/* Campos */
+html body .modal :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) {
+  border: 1.5px solid #d3dfea;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--kp-ink);
+  font-family: inherit;
+  transition: border-color .16s, box-shadow .16s;
+  min-width: 0;
+}
+html body .modal :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--kp-cyan);
+  box-shadow: var(--kp-ring);
+}
+html body .modal label { color: #3d5468; }
+html body .modal ::placeholder { color: #94a3b8; }
+
+/* Botones de confirmar / cancelar */
+html body .modal :is(.confirm-btn, .btn-confirm-weight, .confirm, .btn.primary, .save-btn) {
+  background: linear-gradient(135deg, var(--kp-navy), var(--kp-navy-2));
+  color: #fff;
+  border: 0;
+  border-radius: 11px;
+  font-weight: 700;
+  box-shadow: 0 6px 14px rgba(11, 60, 93, .24);
+  transition: transform .12s, filter .15s;
+}
+html body .modal :is(.cancel-btn, .btn-cancel-weight, .cancel, .btn-secondary) {
+  background: #e8eef4;
+  color: #435a70;
+  border: 0;
+  border-radius: 11px;
+  font-weight: 700;
+}
+html body .modal :is(.confirm-btn, .btn-confirm-weight, .confirm, .btn.primary, .save-btn):hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+html body .modal :is(button):disabled { opacity: .55; cursor: not-allowed; }
+
+/* Botón de cerrar (X) */
+html body .modal :is(.close-btn, .modal-close, .close) {
+  border-radius: 10px;
+}
+html body .modal :is(.close-btn, .modal-close, .close):hover { background: #e8eef4; }
+
+/* ---------- MODALS en celular: hoja inferior cómoda ---------- */
+@media (max-width: 640px) {
+  html body .modal-backdrop,
+  html body .backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  html body .modal-backdrop .modal,
+  html body .backdrop .modal {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    border-radius: 20px 20px 0 0;
+    border-bottom: 0;
+    max-height: 92dvh;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    animation: kp-sheet .22s ease-out;
+  }
+  html body .modal :is(input, select, textarea) { font-size: 16px; } /* evita el zoom de iOS */
+}
+@keyframes kp-sheet {
+  from { transform: translateY(40px); opacity: .6; }
+  to   { transform: none; opacity: 1; }
+}
+
+/* ---------- ALERTAS (SweetAlert2) con la misma línea ---------- */
+html body .swal2-popup:not(.swal2-toast) {
+  border-radius: 18px;
+  border-top: 4px solid var(--kp-cyan);
+  box-shadow: 0 28px 60px rgba(8, 28, 45, .34);
+  font-family: inherit;
+  color: var(--kp-ink);
+  max-width: 94vw;
+}
+html body .swal2-title { color: var(--kp-navy); font-weight: 800; letter-spacing: -.01em; }
+html body .swal2-html-container { color: #475b6f; }
+html body .swal2-styled.swal2-confirm {
+  background: linear-gradient(135deg, var(--kp-navy), var(--kp-navy-2));
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: 0 6px 14px rgba(11, 60, 93, .22);
+}
+html body .swal2-styled.swal2-cancel { background: #e8eef4; color: #435a70; border-radius: 10px; font-weight: 700; }
+html body .swal2-styled.swal2-deny { border-radius: 10px; font-weight: 700; }
+html body .swal2-styled:focus { box-shadow: var(--kp-ring); }
+html body .swal2-input:focus,
+html body .swal2-select:focus,
+html body .swal2-textarea:focus { border-color: var(--kp-cyan); box-shadow: var(--kp-ring); }
+html body .swal2-toast { border-radius: 12px; box-shadow: 0 12px 28px rgba(8, 28, 45, .25); }
+@media (max-width: 480px) {
+  html body .swal2-popup:not(.swal2-toast) { width: 94vw; padding: 1.1em .9em; }
+  html body .swal2-actions { flex-wrap: wrap; gap: 8px; }
+  html body .swal2-actions .swal2-styled { flex: 1 1 130px; margin: 0; }
+}
+
+/* ---------- TABLAS ---------- */
+/* Contenedores de scroll horizontal: nunca desbordan la pantalla */
+.data-table,
+.table-wrap,
+.table-wrapper,
+.desktop-table,
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  border-radius: 12px;
+}
+.data-table table,
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+/* Encabezado y filas con la línea de la marca */
+:is(.data-table, .table-wrap, .table-wrapper) :is(th) {
+  background: #eef3f8;
+  color: #4b627a;
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+:is(.data-table, .table-wrap, .table-wrapper) tbody tr { transition: background .12s; }
+:is(.data-table, .table-wrap, .table-wrapper) tbody tr:hover { background: #f4f9fd; }
+:is(.data-table, .table-wrap, .table-wrapper) :is(td, th) { vertical-align: middle; }
+
+/* Columnas de acciones: botones que no se rompen en 2 líneas */
+:is(.data-table, .table-wrap, .table-wrapper) td.act { white-space: nowrap; }
+
+/* Pantallas anchas: aprovechar el espacio sin estirar el texto */
+@media (min-width: 1200px) {
+  :is(.data-table, .table-wrap) :is(td, th) { padding-left: 14px; padding-right: 14px; }
+}
+/* Tablets y celulares: celdas más compactas y toques cómodos */
+@media (max-width: 900px) {
+  :is(.data-table, .table-wrap) table { min-width: 560px; }
+  :is(.data-table, .table-wrap) :is(td, th) { padding: 10px 9px; font-size: 12.5px; }
+  :is(.data-table, .table-wrap) .small-btn,
+  :is(.data-table, .table-wrap) .secondary.small { min-height: 36px; }
+}
