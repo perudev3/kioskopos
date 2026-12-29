@@ -15,7 +15,7 @@
     </div>
     <!-- HOY -->
     <div class="dashboard-grid today-grid">
-      <StatCard title="🛒 Ventas hoy" :value="ventasHoy" color="primary" />
+      <StatCard title="🛒 Total vendido hoy" :value="'S/ ' + formatMoney(totalVentasHoy)" color="primary" />
       <StatCard title="💰 Ganancia hoy" :value="'S/ ' + formatMoney(gananciaHoy)" color="success" />
     </div>
 
@@ -307,6 +307,7 @@ const capitalRegistrado = ref(0);
 const totalEgresos = ref(0);
 
 const ventasHoy = ref(0);
+const totalVentasHoy = ref(0);
 const gananciaHoy = ref(0);
 
 const recentSales = ref([]);
@@ -387,6 +388,7 @@ const loadDashboard = async () => {
     capitalRegistrado.value = data.capitalRegistrado;
     totalEgresos.value = data.totalEgresos;
     ventasHoy.value = data.ventasHoy;
+    totalVentasHoy.value = Number(data.totalVentasHoy ?? 0);
     gananciaHoy.value = data.gananciaHoy;
     recentSales.value = data.recentSales;
     lowStockProducts.value = data.lowStockProducts;
