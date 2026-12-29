@@ -5,7 +5,7 @@ import { useRouter, useRoute } from 'vue-router';
 import api from '../lib/axios';
 import {
   BanknoteArrowDown, BookOpen, HandCoins, Landmark, LayoutDashboard, LogOut, Menu, Package,
-  ReceiptText, Settings, ShoppingBag, ShoppingCart, Sparkles, Tags, Truck, Users
+  ReceiptText, Settings, ShoppingBag, ShoppingCart, Sparkles, Tags, Truck, Users, ChartNoAxesCombined
 } from '@lucide/vue';
 
 const router = useRouter();
@@ -158,6 +158,10 @@ onBeforeUnmount(() => {
         <button @click="go('/egresos')" :class="['btn', isActive('/egresos') ? 'active' : '']">
           <BanknoteArrowDown class="nav-icon" aria-hidden="true" />
           Egresos
+        </button>
+        <button @click="go('/product-statistics')" :class="['btn', isActive('/product-statistics') ? 'active' : '']">
+          <ChartNoAxesCombined class="nav-icon" aria-hidden="true" />
+          Productos más vendidos
         </button>
       </div>
 
