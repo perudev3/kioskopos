@@ -198,3 +198,36 @@ html body .swal2-toast { border-radius: 12px; box-shadow: 0 12px 28px rgba(8, 28
   :is(.data-table, .table-wrap) .small-btn,
   :is(.data-table, .table-wrap) .secondary.small { min-height: 36px; }
 }
+
+/* ---------- LISTAS Y TABLAS CON SCROLL PROPIO ----------
+   Evita recorrer toda la página: la lista se desplaza dentro de su tarjeta
+   y el encabezado queda fijo. */
+:root {
+  --kp-scroll-h: clamp(300px, 62vh, 640px);
+}
+:is(.data-table, .table-wrap, .table-wrapper) {
+  max-height: var(--kp-scroll-h);
+  overflow-y: auto;
+}
+:is(.data-table, .table-wrap, .table-wrapper) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow: 0 1px 0 var(--kp-line);
+}
+.ranking,
+.top-products .ranking {
+  max-height: var(--kp-scroll-h);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Barras de desplazamiento con la marca */
+:is(.data-table, .table-wrap, .table-wrapper, .ranking, .records-scroll, .sales-scroll, .table-scroll, .modal) {
+  scrollbar-width: thin;
+  scrollbar-color: #9fc6dc #eef3f8;
+}
+:is(.data-table, .table-wrap, .table-wrapper, .ranking, .modal)::-webkit-scrollbar { width: 8px; height: 8px; }
+:is(.data-table, .table-wrap, .table-wrapper, .ranking, .modal)::-webkit-scrollbar-track { background: #eef3f8; border-radius: 10px; }
+:is(.data-table, .table-wrap, .table-wrapper, .ranking, .modal)::-webkit-scrollbar-thumb { background: #9fc6dc; border-radius: 10px; }
+:is(.data-table, .table-wrap, .table-wrapper, .ranking, .modal)::-webkit-scrollbar-thumb:hover { background: var(--kp-cyan); }
