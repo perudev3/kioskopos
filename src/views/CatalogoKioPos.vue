@@ -262,11 +262,11 @@
           </div>
           <div class="foot-actions">
             <button class="btn-clear" @click="clearCart">Vaciar</button>
-            <button class="btn-wa" @click="sendOrder">
+            <button class="btn-wa" :disabled="sending" @click="sendOrder">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M20.5 3.5A11.8 11.8 0 0 0 12 0a11.9 11.9 0 0 0-10.2 17.9L0 24l6.3-1.7A11.9 11.9 0 0 0 12 24a11.9 11.9 0 0 0 8.5-20.5zM12 21.8a9.8 9.8 0 0 1-5-1.4l-.4-.2-3.7 1 1-3.6-.2-.4A9.8 9.8 0 1 1 12 21.8zm5.4-7.3c-.3-.1-1.7-.8-2-.9s-.5-.1-.7.1-.8.9-1 1.1-.4.2-.6.1a8 8 0 0 1-4-3.5c-.3-.5.3-.5.9-1.6a.6.6 0 0 0 0-.5l-.9-2.1c-.2-.5-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.7 3.7 0 0 0-1.1 2.7 6.4 6.4 0 0 0 1.4 3.4 14.7 14.7 0 0 0 5.6 4.9c2.1.9 2.9 1 3.9.8a3.3 3.3 0 0 0 2.2-1.6 2.7 2.7 0 0 0 .2-1.6c-.1-.1-.3-.2-.6-.3z"/>
               </svg>
-              Enviar pedido por WhatsApp
+              {{ sending ? 'Enviando…' : 'Enviar pedido por WhatsApp' }}
             </button>
           </div>
           <p class="foot-hint">Se abrirá WhatsApp con tu pedido listo. Solo presiona enviar.</p>
@@ -704,8 +704,10 @@ const buildOrderMessage = () => {
   return parts.filter(x => x !== null).join('\n');
 };
 
+const sending = ref(false);
+
 const sendOrder = async () => {
-  if (!cartLines.value.length) return;
+  if (sending.value || !cartLines.value.length) return;
 
   if (!customerName.value.trim()) {
     Swal.fire({
@@ -726,6 +728,7 @@ const sendOrder = async () => {
     return;
   }
 
+  sending.value = true;
   try {
     await api.post(`/catalog/${route.params.storeId}/orders`, {
       customer_name: customerName.value.trim(),
@@ -743,9 +746,23 @@ const sendOrder = async () => {
       confirmButtonText: 'Continuar por WhatsApp',
       cancelButtonText: 'Volver'
     });
-    if (!result.isConfirmed) return;
+    if (!result.isConfirmed) { sending.value = false; return; }
   }
+  // El mensaje se arma ANTES de limpiar la lista
   const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildOrderMessage())}`;
+
+  // Pedido enviado: la lista queda limpia para el siguiente pedido
+  // (se conservan nombre y teléfono para no volver a escribirlos)
+  cart.value = {};
+  orderNote.value = '';
+  showCart.value = false;
+  sending.value = false;
+  Swal.fire({
+    toast: true, position: 'top', icon: 'success',
+    title: 'Pedido enviado. ¡Gracias por tu compra!',
+    showConfirmButton: false, timer: 2600
+  });
+
   const win = window.open(url, '_blank');
   if (!win) window.location.href = url; // si el navegador bloquea la ventana nueva
 };
@@ -1180,5 +1197,28 @@ onMounted(async () => {
   .step-btn { width:32px; height:32px; }
   .step-qty strong { font-size:.76rem; }
   .step-qty small { font-size:.62rem; }
+}
+
+/* ══ Botones del cliente: toques cómodos y estados claros ══ */
+.kiopos-catalog button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.kiopos-catalog button:focus-visible,
+.kiopos-catalog input:focus-visible,
+.kiopos-catalog textarea:focus-visible { outline: 3px solid rgba(41,182,232,.55); outline-offset: 2px; }
+.add-btn { min-height: 44px; }
+.step-btn { min-width: 40px; min-height: 40px; }
+.step-btn.sm { width: 40px; height: 40px; }
+.line-del { width: 40px; height: 40px; border-radius: 10px; }
+.line-del:hover { background: #fee2e2; }
+.sheet-close { width: 42px; height: 42px; }
+.btn-clear, .btn-wa { min-height: 50px; }
+.btn-wa:disabled { opacity: .65; cursor: wait; transform: none; }
+.cart-fab { bottom: max(16px, env(safe-area-inset-bottom)); }
+.sheet-foot { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+@media (hover: none) {
+  .add-btn:hover:not(:disabled), .btn-wa:hover { transform: none; }
+}
+@media (max-width: 420px) {
+  .foot-actions { flex-direction: column-reverse; }
+  .btn-clear { width: 100%; }
 }
 </style>
