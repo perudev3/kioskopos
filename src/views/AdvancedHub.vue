@@ -177,10 +177,15 @@ onMounted(load)
 @media(max-width:900px){.advanced-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.advanced-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.advanced-tabs{display:none}.module-tab-select{display:flex}}
 @media(max-width:560px){.advanced-page{padding:14px}.advanced-head{align-items:flex-start}.advanced-head h1{font-size:22px}.advanced-form{grid-template-columns:1fr}.advanced-panel{padding:14px}.advanced-kpis strong{font-size:21px}}
 /* Pedidos del catálogo: en pantallas angostas cada pedido es una tarjeta (sin columnas tapadas) */
+.orders-table{max-height:min(68vh,620px);overflow-y:auto;overflow-x:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.orders-table::-webkit-scrollbar{width:9px;height:9px}
+.orders-table::-webkit-scrollbar-thumb{background:#b8c9d6;border-radius:20px}
+.orders-table::-webkit-scrollbar-track{background:#f1f5f9;border-radius:20px}
+.orders-table thead th{position:sticky;top:0;z-index:2;background:#f6fafc}
 .orders-table .o-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .orders-table .status-select{max-width:100%}
 @media(max-width:900px){
-.orders-table{overflow:visible}
+.orders-table{max-height:68vh;overflow-y:auto;overflow-x:hidden}
 .orders-table table{min-width:0;display:block}
 .orders-table thead{display:none}
 .orders-table tbody{display:flex;flex-direction:column;gap:12px}
