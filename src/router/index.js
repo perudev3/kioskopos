@@ -89,6 +89,12 @@ const routes = [
         meta: { title: 'Pagos pendientes', requiresAuth: true },
       },    
       {
+        path: 'product-statistics',
+        name: 'product-statistics',
+        component: () => import('../views/TopProducts.vue'),
+        meta: { title: 'Productos más vendidos', requiresAuth: true },
+      },
+      {
         path: 'settings',
         component: () => import('../views/Settings.vue'),
         meta: { title: 'Configuraciones', requiresAuth: true },
